@@ -11,7 +11,9 @@ Below is a description of the main features and components of the module:
 - **EKS Configuration**: Allows the creation of an EKS cluster with custom options such as the _Kubernetes_ version, API access, and efficient node management.
 - **Node Group Management**: Facilitates the creation and management of node groups with various configurations, such as instance types, desired, minimum, and maximum capacity, and tags.
 - **IAM Authentication and Authorization**: Offers flexibility in managing IAM users and roles for authentication in the EKS cluster, allowing the addition of additional IAM users and roles.
+- **Backstage and ArgoCD Integrations**: Optionally discovers customer IAM roles and grants read-only or cluster-admin Kubernetes access through EKS access entries. The default role names and tags are intended for integration with [Firestartr](https://docs.firestartr.dev/docs/), and can be overridden for other role conventions.
 - **Addon Configuration**: Includes options to enable essential addons such as _CoreDNS_, _kube-proxy_, and _VPC CNI_, as well as the ability to add custom addons.
+- **Addon Ordering**: `vpc-cni` and `eks-pod-identity-agent` are always created before node groups (`before_compute = true`), because nodes need them to join the cluster. Their `before_compute` value cannot be set to `false`, but any other setting (e.g. `addon_version`, `configuration_values`) can still be overridden in `cluster_addons`. For all other addons, `before_compute` can be set freely.
 - **Additional Security**: Allows the addition of extra security rules to control traffic, as well as the creation of specific IAM roles for services like _ALB Ingress Controller_, _CloudWatch_, _EFS CSI Driver_, and _ExternalDNS_.
 
 ## Key Features
@@ -23,6 +25,61 @@ Below is a description of the main features and components of the module:
   - **EFS (Elastic File System)**: Supports EFS CSI driver for persistent, scalable file storage in Kubernetes pods.
   - **External DNS**: Allows ExternalDNS to manage DNS records in Route53 automatically from Kubernetes resources.
   - **Parameter Store**: Grants access to AWS Systems Manager Parameter Store for secure configuration and secrets management in workloads.
+
+Backstage and ArgoCD access entries are opt-in and disabled by default. Enabling the Backstage entry associates cluster-scoped `AmazonEKSAdminViewPolicy` with its EKS access entry. This read-only policy allows reading all Kubernetes resources, including Secrets; Backstage's configuration determines whether it reads Secrets. Enabling the ArgoCD entry associates cluster-scoped `AmazonEKSClusterAdminPolicy`, including RBAC administration. For each integration, configure the exact IAM role name and a non-empty map of required role tags; all configured tags must match before access is granted. The defaults (`FirestartrBackstageReader` / `FirestartrArgoCDAdmin` and their `FirestartrIntegration`, `ManagedBy`, and `ProvisionedBy` tags) are intended for integration with [Firestartr](https://docs.firestartr.dev/docs/). The module requires exactly one role with the configured name and tags for each enabled option; the reserved generated access-entry keys cannot also be declared in `access_entries`. Existing resources can be imported at `module.<call-name>.module.eks.aws_eks_access_entry.this["firestartr_backstage_reader"]` or `module.<call-name>.module.eks.aws_eks_access_entry.this["firestartr_argocd_admin"]` using `<cluster-name>:<role-arn>`, and at `module.<call-name>.module.eks.aws_eks_access_policy_association.this["firestartr_backstage_reader_AmazonEKSAdminViewPolicy"]` or `module.<call-name>.module.eks.aws_eks_access_policy_association.this["firestartr_argocd_admin_AmazonEKSClusterAdminPolicy"]` using `<cluster-name>#<role-arn>#<policy-arn>`. Replace `<call-name>` with the name assigned to this module in the caller's Terraform configuration. Disabling an option destroys its EKS access-policy association and access entry but does not delete the discovered IAM role.
+
+```hcl
+enable_backstage_reader_access_entry = true
+enable_argocd_admin_access_entry     = false
+
+# Defaults target the Firestartr IAM roles and tags. Override both values to
+# discover a role provisioned with a different naming/tagging convention.
+backstage_reader_role_name = "PlatformBackstageReader"
+backstage_reader_role_tags = {
+  Integration = "backstage-reader"
+  ManagedBy   = "PlatformTeam"
+}
+
+argocd_admin_role_name = "PlatformArgoCDAdmin"
+argocd_admin_role_tags = {
+  Integration = "argocd-admin"
+  ManagedBy   = "PlatformTeam"
+}
+```
+
+### Karpenter IAM
+
+When `enable_karpenter = true`, the module uses the `terraform-aws-modules/eks/aws//modules/karpenter` submodule to create two IAM roles:
+
+- **Controller role**: delivered to the Karpenter controller through EKS Pod Identity. It holds the EC2 permissions that Karpenter needs to launch, tag and terminate instances (`ec2:RunInstances`, `ec2:CreateFleet`, `ec2:TerminateInstances`, `ec2:DeleteLaunchTemplate`...), scoped by cluster and node pool tags.
+- **Node role**: used by the instances that Karpenter launches. It only needs to join the cluster and pull images, so it only gets the submodule defaults (`AmazonEKSWorkerNodePolicy`, `AmazonEC2ContainerRegistryPullOnly`, `AmazonEKS_CNI_Policy`).
+
+Keep the node role minimal: every pod that can reach the instance metadata service (IMDS) can use its credentials. To attach extra policies to the node role, create them outside the module and pass their ARNs in `karpenter_node_iam_role_additional_policies`.
+
+The most common case is AWS Systems Manager (Session Manager, Run Command, Patch Manager) on the nodes. It needs `AmazonSSMManagedInstanceCore`, which the module no longer attaches by default:
+
+```hcl
+karpenter_node_iam_role_additional_policies = {
+  AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+```
+
+Only attach it if you use Systems Manager on the nodes: it also grants `ssm:GetParameter` and `ssm:GetParameters` on every Parameter Store parameter in the account, so any pod that can reach IMDS could read them. Workloads that need parameters (for example External Secrets) should use their own IAM role through IRSA or Pod Identity instead.
+
+To attach more than one policy, add one entry per policy. Each key must be unique, and keep it stable: the submodule uses it to name the policy attachment, so renaming a key detaches and reattaches that policy. Values can be customer managed or AWS managed policy ARNs:
+
+```hcl
+karpenter_node_iam_role_additional_policies = {
+  AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+  MyNodeExtraPolicy            = aws_iam_policy.my_karpenter_node_extra.arn
+  CloudWatchAgentServer        = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+```
+
+> [!NOTE]
+> Earlier versions attached an `Ec2ExtraPolicy` to the node role with `ec2:RunInstances`, `ec2:DeleteLaunchTemplate` and `ec2:TerminateInstances`. It was removed because those are controller permissions. If you still need them on the node role, create the policy yourself and pass it under the `Ec2ExtraPolicy` key.
+>
+> `AmazonSSMManagedInstanceCore` is no longer attached by default either. To keep Session Manager access on Karpenter nodes, add it under the `AmazonSSMManagedInstanceCore` key as shown above; with the same key, Terraform keeps the existing attachment instead of recreating it.
 
 ## Basic Usage
 

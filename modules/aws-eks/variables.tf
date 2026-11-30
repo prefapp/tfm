@@ -225,6 +225,70 @@ variable "access_entries" {
   default     = {}
 }
 
+variable "enable_backstage_reader_access_entry" {
+  description = "Create an EKS access entry and cluster-wide read-only access policy for the configured Backstage IAM role"
+  type        = bool
+  default     = false
+}
+
+variable "backstage_reader_role_name" {
+  description = "IAM role name to discover for Backstage access. Defaults to the Firestartr integration role name."
+  type        = string
+  default     = "FirestartrBackstageReader"
+
+  validation {
+    condition     = trimspace(var.backstage_reader_role_name) != ""
+    error_message = "backstage_reader_role_name must not be empty."
+  }
+}
+
+variable "backstage_reader_role_tags" {
+  description = "Tags that the Backstage IAM role must have to be granted EKS access. Defaults to the Firestartr integration tags."
+  type        = map(string)
+  default = {
+    FirestartrIntegration = "backstage-reader"
+    ManagedBy             = "Prefapp"
+    ProvisionedBy         = "CloudFormation"
+  }
+
+  validation {
+    condition     = length(var.backstage_reader_role_tags) > 0
+    error_message = "backstage_reader_role_tags must contain at least one tag to verify the IAM role before granting access."
+  }
+}
+
+variable "enable_argocd_admin_access_entry" {
+  description = "Create an EKS access entry and cluster-admin access policy for the configured ArgoCD IAM role"
+  type        = bool
+  default     = false
+}
+
+variable "argocd_admin_role_name" {
+  description = "IAM role name to discover for ArgoCD access. Defaults to the Firestartr integration role name."
+  type        = string
+  default     = "FirestartrArgoCDAdmin"
+
+  validation {
+    condition     = trimspace(var.argocd_admin_role_name) != ""
+    error_message = "argocd_admin_role_name must not be empty."
+  }
+}
+
+variable "argocd_admin_role_tags" {
+  description = "Tags that the ArgoCD IAM role must have to be granted EKS access. Defaults to the Firestartr integration tags."
+  type        = map(string)
+  default = {
+    FirestartrIntegration = "argocd-admin"
+    ManagedBy             = "Prefapp"
+    ProvisionedBy         = "CloudFormation"
+  }
+
+  validation {
+    condition     = length(var.argocd_admin_role_tags) > 0
+    error_message = "argocd_admin_role_tags must contain at least one tag to verify the IAM role before granting access."
+  }
+}
+
 variable "enable_karpenter" {
   description = "Enable Karpenter provisioning"
   type        = bool
@@ -247,6 +311,19 @@ variable "karpenter_controller_enable_inline_policy" {
   description = "Determines whether the controller policy is created as a standard IAM policy or inline IAM policy. This can be enabled when the error `LimitExceeded: Cannot exceed quota for PolicySize: 6144` is received since standard IAM policies have a limit of 6,144 characters versus an inline role policy's limit of 10,240 ([Reference](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html))"
   type        = bool
   default     = false
+}
+
+variable "karpenter_node_iam_role_additional_policies" {
+  description = "Additional IAM policies to attach to the Karpenter node IAM role, as a map of name => policy ARN. No policy beyond the submodule defaults is attached unless listed here (e.g. AmazonSSMManagedInstanceCore for Session Manager). Only used when `enable_karpenter = true`."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for arn in values(var.karpenter_node_iam_role_additional_policies) : can(regex("^arn:[^:]+:iam::[^:]*:policy/.+$", arn))
+    ])
+    error_message = "Every value in karpenter_node_iam_role_additional_policies must be an IAM policy ARN (arn:<partition>:iam::<account|aws>:policy/<name>)."
+  }
 }
 
 variable "create_cloudwatch_log_group" {
