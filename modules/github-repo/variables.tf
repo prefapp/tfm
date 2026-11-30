@@ -134,14 +134,6 @@ variable "config" {
   }
 
   validation {
-    condition = var.config.pages == null ? true : (
-      try(var.config.pages.https_enforced, false) != true ||
-      try(length(trimspace(var.config.pages.cname)), 0) > 0
-    )
-    error_message = "pages.https_enforced requires pages.cname to be a non-empty string."
-  }
-
-  validation {
     condition = alltrue([
       for l in coalesce(var.config.labels, []) : length(trimspace(l.name)) > 0
     ])

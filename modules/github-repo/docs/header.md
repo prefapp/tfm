@@ -16,7 +16,7 @@ It is designed for Prefapp's Internal Developer Platform and automated repositor
 - **JSON-native**: Perfect for programmatic generation from external systems.
 - **Full validation**: Enforces required fields and valid values at plan time.
 - **Clean outputs**: Every important value exposed as a separate output.
-- **GitHub Pages support**: Enable and configure GitHub Pages (`buildType`, custom `cname`, `public`, `https_enforced`, and `source` branch/path) directly in the top-level `config` object — consistent with `default_branch`, `files`, `teams`, etc. `https_enforced = true` requires a non-empty `cname`. Pages settings are managed by the dedicated `github_repository_pages` resource, so the `pages` attribute of `github_repository` is ignored via `lifecycle.ignore_changes`.
+- **GitHub Pages support**: Enable and configure GitHub Pages (`buildType`, custom `cname`, `public`, `https_enforced`, and `source` branch/path) directly in the top-level `config` object — consistent with `default_branch`, `files`, `teams`, etc. `public` and `https_enforced` are optional and left to the provider when unset; `cname` is not required. Pages settings are managed by the dedicated `github_repository_pages` resource, so the `pages` attribute of `github_repository` is ignored via `lifecycle.ignore_changes`.
 
 ## Basic Usage
 
