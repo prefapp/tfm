@@ -3,6 +3,7 @@
 For detailed examples, refer to the [module examples](https://github.com/prefapp/tfm/tree/main/modules/github-repo/_examples):
 
 - [bypass-actors](https://github.com/prefapp/tfm/tree/main/modules/github-repo/_examples/bypass-actors) - Branch protections with independent bypass PR and push allowances
+- [pages](https://github.com/prefapp/tfm/tree/main/modules/github-repo/_examples/pages) - GitHub Pages with `cname`, `public` and `https_enforced`
 
 ## Provider documentation links
 
