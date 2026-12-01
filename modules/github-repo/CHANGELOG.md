@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/prefapp/tfm/compare/github-repo-v0.9.0...github-repo-v1.0.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* add new gh-pages options ([#1386](https://github.com/prefapp/tfm/issues/1386))
+
+### Features
+
+* add new gh-pages options ([#1386](https://github.com/prefapp/tfm/issues/1386)) ([2bc9eaa](https://github.com/prefapp/tfm/commit/2bc9eaa37891a46be56a60070a68f6850db21050))
+
 ## [0.9.0](https://github.com/prefapp/tfm/compare/github-repo-v0.8.0...github-repo-v0.9.0) (2026-08-07)
 
 
