@@ -1,0 +1,69 @@
+locals {
+  ordering = var.create_zone ? 1 : 0
+
+  # In import mode the order is never placed, so no cart is opened and no order permissions are
+  # needed. The plan block is a required argument of the resource, so literal placeholders are
+  # supplied; lifecycle.ignore_changes keeps them from ever being compared with the real zone.
+  plan_duration     = var.create_zone ? data.ovh_order_cart_product_plan.zone[0].selected_price[0].duration : "P1Y"
+  plan_pricing_mode = var.create_zone ? data.ovh_order_cart_product_plan.zone[0].selected_price[0].pricing_mode : "default"
+  subsidiary        = var.create_zone ? data.ovh_order_cart.cart[0].ovh_subsidiary : coalesce(var.ovh_subsidiary, "ES")
+}
+
+data "ovh_me" "account" {
+  count = local.ordering
+}
+
+data "ovh_order_cart" "cart" {
+  count = local.ordering
+
+  ovh_subsidiary = coalesce(var.ovh_subsidiary, data.ovh_me.account[0].ovh_subsidiary)
+}
+
+data "ovh_order_cart_product_plan" "zone" {
+  count = local.ordering
+
+  cart_id        = data.ovh_order_cart.cart[0].id
+  price_capacity = "renew"
+  product        = "dns"
+  plan_code      = "zone"
+}
+
+# Adopts an existing zone. The block is a no-op once the zone is in the state, and it is skipped
+# entirely when create_zone is true.
+import {
+  for_each = var.create_zone ? {} : { zone = var.zone_name }
+
+  to = ovh_domain_zone.this
+  id = each.value
+}
+
+resource "ovh_domain_zone" "this" {
+  ovh_subsidiary = local.subsidiary
+
+  plan {
+    duration     = local.plan_duration
+    plan_code    = "zone"
+    pricing_mode = local.plan_pricing_mode
+
+    configuration {
+      label = "zone"
+      value = var.zone_name
+    }
+
+    configuration {
+      label = "template"
+      value = var.zone_template
+    }
+  }
+
+  timeouts {
+    create = "1h"
+  }
+
+  lifecycle {
+    # Deleting a zone goes through the order termination workflow and cannot be undone, so this
+    # module never destroys it. Remove the zone from the state first if it must be released.
+    prevent_destroy = true
+    ignore_changes  = [plan, ovh_subsidiary]
+  }
+}
