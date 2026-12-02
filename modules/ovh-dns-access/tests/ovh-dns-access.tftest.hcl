@@ -3,163 +3,132 @@ mock_provider "ovh" {
 }
 
 variables {
-  zone_name            = "example.com"
-  zone_urn             = "urn:v1:eu:resource:dnsZone:example.com"
-  service_account_name = "example-external-dns"
-  okms_id              = "00000000-0000-0000-0000-000000000000"
-  secret_path          = "dns/example/external-dns/ovh"
+  zone_name = "example.com"
+  zone_urn  = "urn:v1:eu:resource:dnsZone:example.com"
+  okms_id   = "00000000-0000-0000-0000-000000000000"
 }
 
-run "creates_identity_policy_and_secret_by_default" {
+run "creates_service_account_policy_and_secret" {
   command = plan
   providers = {
     ovh = ovh.mock
   }
 
   assert {
-    condition     = length(ovh_me_api_oauth2_client.this) == 1 && length(ovh_iam_policy.dns) == 1 && length(ovh_okms_secret.credentials) == 1
-    error_message = "The default mode must manage the identity, the policy and the secret."
+    condition     = ovh_me_api_oauth2_client.dns.flow == "CLIENT_CREDENTIALS"
+    error_message = "The service account must use the CLIENT_CREDENTIALS flow."
   }
 
   assert {
-    condition     = ovh_me_api_oauth2_client.this[0].discard_client_secret == false
-    error_message = "The client secret must be kept in the state when it is published."
+    condition     = length(ovh_iam_policy.dns.resources) == 1 && contains(ovh_iam_policy.dns.resources, "urn:v1:eu:resource:dnsZone:example.com")
+    error_message = "The policy must be scoped to the zone URN only."
   }
 
   assert {
     condition     = length(data.ovh_domain_zone.this) == 0
     error_message = "The zone must not be read when zone_urn is provided."
   }
+}
+
+run "names_are_specific_by_default" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
 
   assert {
-    condition     = length(ovh_iam_policy.dns[0].resources) == 1 && contains(ovh_iam_policy.dns[0].resources, "urn:v1:eu:resource:dnsZone:example.com")
-    error_message = "The policy must be scoped to the zone URN only."
+    condition     = ovh_me_api_oauth2_client.dns.name == "dns-manager-example-com"
+    error_message = "The default service account name must derive from the zone."
+  }
+
+  assert {
+    condition     = ovh_iam_policy.dns.name == "dns-manager-example-com"
+    error_message = "The policy name must default to the service account name."
+  }
+
+  assert {
+    condition     = ovh_okms_secret.credentials.path == "dns/example-com/service-account"
+    error_message = "The default secret path must derive from the zone."
   }
 }
 
-run "discards_the_secret_when_it_is_not_published" {
+run "names_and_path_can_be_overridden" {
   command = plan
   providers = {
     ovh = ovh.mock
   }
 
   variables {
-    publish_to_okms = false
+    service_account_name = "custom-sa"
+    policy_name          = "custom-policy"
+    secret_path          = "custom/path"
   }
 
   assert {
-    condition     = ovh_me_api_oauth2_client.this[0].discard_client_secret == true
-    error_message = "The client secret must be discarded when it is not published."
-  }
-
-  assert {
-    condition     = length(ovh_okms_secret.credentials) == 0
-    error_message = "No secret must be created when publishing is disabled."
+    condition     = ovh_me_api_oauth2_client.dns.name == "custom-sa" && ovh_iam_policy.dns.name == "custom-policy" && ovh_okms_secret.credentials.path == "custom/path"
+    error_message = "Explicit names and path must win over the defaults."
   }
 }
 
-run "existing_identity_needs_no_client_resource" {
+run "grants_the_same_access_to_additional_identities" {
   command = plan
   providers = {
     ovh = ovh.mock
   }
 
   variables {
-    manage_identity = false
-    client_id       = "EU.0000000000000000"
-    identity_urn    = "urn:v1:eu:identity:credential:account-ovh/oauth2-EU.0000000000000000"
-    publish_to_okms = false
+    additional_identity_urns = [
+      "urn:v1:eu:identity:credential:account-ovh/oauth2-EU.0000000000000000",
+    ]
   }
 
   assert {
-    condition     = length(ovh_me_api_oauth2_client.this) == 0 && length(data.ovh_me_api_oauth2_client.existing) == 0
-    error_message = "No client must be created or read when identity_urn is provided."
+    condition     = length(ovh_iam_policy.dns.identities) == 2 && contains(ovh_iam_policy.dns.identities, "urn:v1:eu:identity:credential:account-ovh/oauth2-EU.0000000000000000")
+    error_message = "The policy must include the new service account and the additional identity."
+  }
+}
+
+run "only_the_new_service_account_by_default" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
   }
 
   assert {
-    condition     = length(ovh_iam_policy.dns) == 1
-    error_message = "The policy must still be managed for an existing identity."
+    condition     = length(ovh_iam_policy.dns.identities) == 1
+    error_message = "Without additional identities the policy must have one identity."
   }
 }
 
-run "existing_identity_can_publish_a_provided_secret" {
+run "reads_the_zone_without_zone_urn" {
   command = plan
   providers = {
     ovh = ovh.mock
   }
 
   variables {
-    manage_identity = false
-    client_id       = "EU.0000000000000000"
-    identity_urn    = "urn:v1:eu:identity:credential:account-ovh/oauth2-EU.0000000000000000"
-    client_secret   = "not-a-real-secret"
+    zone_urn = null
   }
 
   assert {
-    condition     = length(ovh_okms_secret.credentials) == 1
-    error_message = "A provided client secret must allow publishing."
+    condition     = length(data.ovh_domain_zone.this) == 1
+    error_message = "The zone must be read when zone_urn is not provided."
   }
 }
 
-run "policy_can_be_left_to_someone_else" {
+run "default_actions_are_exactly_the_dns_record_set" {
   command = plan
   providers = {
     ovh = ovh.mock
-  }
-
-  variables {
-    manage_policy = false
   }
 
   assert {
-    condition     = length(ovh_iam_policy.dns) == 0
-    error_message = "No policy must be created when manage_policy is false."
+    condition     = length(ovh_iam_policy.dns.allow) == 7 && contains(ovh_iam_policy.dns.allow, "dnsZone:apiovh:refresh") && contains(ovh_iam_policy.dns.allow, "dnsZone:apiovh:record/delete")
+    error_message = "The default actions must be the seven dnsZone actions."
   }
 }
 
-run "reject_existing_identity_without_secret_to_publish" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    manage_identity = false
-    client_id       = "EU.0000000000000000"
-    identity_urn    = "urn:v1:eu:identity:credential:account-ovh/oauth2-EU.0000000000000000"
-  }
-
-  expect_failures = [ovh_okms_secret.credentials]
-}
-
-run "reject_publishing_without_okms" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    okms_id = null
-  }
-
-  expect_failures = [ovh_okms_secret.credentials]
-}
-
-run "reject_existing_identity_without_client_id" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    manage_identity = false
-    publish_to_okms = false
-  }
-
-  expect_failures = [data.ovh_me_api_oauth2_client.existing]
-}
-
-run "reject_wildcard_actions" {
+run "rejects_wildcard_actions" {
   command = plan
   providers = {
     ovh = ovh.mock
@@ -172,7 +141,7 @@ run "reject_wildcard_actions" {
   expect_failures = [var.allowed_actions]
 }
 
-run "reject_actions_outside_dns_zone" {
+run "rejects_actions_outside_dns_zone" {
   command = plan
   providers = {
     ovh = ovh.mock
@@ -185,7 +154,7 @@ run "reject_actions_outside_dns_zone" {
   expect_failures = [var.allowed_actions]
 }
 
-run "reject_invalid_zone_name" {
+run "rejects_invalid_zone_name" {
   command = plan
   providers = {
     ovh = ovh.mock
@@ -196,4 +165,17 @@ run "reject_invalid_zone_name" {
   }
 
   expect_failures = [var.zone_name]
+}
+
+run "rejects_malformed_additional_identity" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    additional_identity_urns = ["EU.0000000000000000"]
+  }
+
+  expect_failures = [var.additional_identity_urns]
 }

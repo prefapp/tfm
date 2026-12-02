@@ -1,5 +1,5 @@
 variable "zone_name" {
-  description = "Name of the existing DNS zone the identity gets access to, for example example.com."
+  description = "Name of the existing DNS zone the service account gets access to, for example example.com."
   type        = string
   nullable    = false
 
@@ -16,12 +16,12 @@ variable "zone_urn" {
 }
 
 variable "service_account_name" {
-  description = "Name of the OAuth2 service account. It is also the default name of the IAM policy."
+  description = "Name of the OAuth2 service account, which must be unique in the account. Defaults to dns-manager-<zone_name with dots replaced by dashes>."
   type        = string
-  nullable    = false
+  default     = null
 
   validation {
-    condition     = trimspace(var.service_account_name) != ""
+    condition     = var.service_account_name == null || trimspace(var.service_account_name) != ""
     error_message = "service_account_name must not be empty."
   }
 }
@@ -32,51 +32,26 @@ variable "service_account_description" {
   default     = null
 }
 
-variable "manage_identity" {
-  description = <<-EOT
-    true (default): the module owns the OAuth2 service account, creating it or adopting it through
-    import_existing.client_id. false: the service account already exists and is only referenced
-    through client_id.
-  EOT
-  type        = bool
-  default     = true
+variable "additional_identity_urns" {
+  description = "IAM identity URNs that receive the same access as the service account created by this module, for example a service account that already exists. Format: urn:v1:<region>:identity:credential:<account>/oauth2-<client_id>."
+  type        = list(string)
+  default     = []
   nullable    = false
-}
 
-variable "client_id" {
-  description = "Client ID of an existing OAuth2 service account. Required when manage_identity is false."
-  type        = string
-  default     = null
-}
-
-variable "identity_urn" {
-  description = "IAM identity URN of the existing service account. Only used when manage_identity is false. When null it is read from client_id with the ovh_me_api_oauth2_client data source, which needs read access to OAuth2 clients."
-  type        = string
-  default     = null
-}
-
-variable "client_secret" {
-  description = "Client secret of an existing service account. Only needed to publish it to OKMS when manage_identity is false."
-  type        = string
-  default     = null
-  sensitive   = true
-}
-
-variable "manage_policy" {
-  description = "Manage the IAM policy that grants allowed_actions on the zone to the service account. Set to false when the policy is created by someone else."
-  type        = bool
-  default     = true
-  nullable    = false
+  validation {
+    condition     = alltrue([for urn in var.additional_identity_urns : can(regex("^urn:v1:[a-z0-9-]+:identity:", urn))])
+    error_message = "additional_identity_urns must be IAM identity URNs that start with urn:v1:<region>:identity:."
+  }
 }
 
 variable "policy_name" {
-  description = "Name of the IAM policy, which must be unique in the account. Defaults to service_account_name."
+  description = "Name of the IAM policy, which must be unique in the account. Defaults to the service account name."
   type        = string
   default     = null
 }
 
 variable "policy_description" {
-  description = "Description of the IAM policy. Defaults to a generated text. When adopting an existing policy it must match the existing description, or the plan proposes an update."
+  description = "Description of the IAM policy. Defaults to a generated text."
   type        = string
   default     = null
 }
@@ -101,42 +76,20 @@ variable "allowed_actions" {
   }
 }
 
-variable "import_existing" {
-  description = <<-EOT
-    IDs of resources that already exist and must be adopted into the state instead of created.
-    client_id adopts the service account (only with manage_identity = true) and policy_id adopts the
-    IAM policy (only with manage_policy = true). The configuration must match the existing resource,
-    otherwise the plan proposes an update.
-  EOT
-  type = object({
-    client_id = optional(string)
-    policy_id = optional(string)
-  })
-  default  = {}
-  nullable = false
-}
-
-variable "publish_to_okms" {
-  description = "Publish the service account credentials as a new secret in OVHcloud Secret Manager (OKMS). The path must be new, because ovh_okms_secret cannot be imported."
-  type        = bool
-  default     = true
+variable "okms_id" {
+  description = "OVHcloud Secret Manager (OKMS) service ID where the credentials secret is created."
+  type        = string
   nullable    = false
 }
 
-variable "okms_id" {
-  description = "OVHcloud Secret Manager (OKMS) service ID. Required when publish_to_okms is true."
-  type        = string
-  default     = null
-}
-
 variable "secret_path" {
-  description = "OKMS path of the credentials secret. Required when publish_to_okms is true and immutable after creation."
+  description = "OKMS path of the credentials secret. Defaults to dns/<zone_name with dots replaced by dashes>/service-account. It must be new and is immutable after creation."
   type        = string
   default     = null
 }
 
 variable "endpoint" {
-  description = "OVHcloud API endpoint name stored in the published secret."
+  description = "OVHcloud API endpoint name stored in the secret."
   type        = string
   default     = "ovh-eu"
   nullable    = false
