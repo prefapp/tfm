@@ -220,8 +220,8 @@
         "modules/ovh-mks": {
             "package-name": "ovh-mks"
         },
-        "modules/ovh-dns-access": {
-            "package-name": "ovh-dns-access"
+        "modules/ovh-dns": {
+            "package-name": "ovh-dns"
         },
         "modules/ovh-mks-access": {
             "package-name": "ovh-mks-access"

@@ -1,5 +1,6 @@
 terraform {
-  required_version = ">=1.5.0"
+  # The import block with for_each requires OpenTofu/Terraform >= 1.7.
+  required_version = ">= 1.7.0"
 
   required_providers {
     ovh = {

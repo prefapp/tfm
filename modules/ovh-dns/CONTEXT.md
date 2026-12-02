@@ -1,15 +1,23 @@
-# OVHcloud DNS Access
+# OVHcloud DNS
 
-This context manages the service account, the IAM permissions and the published credentials that let a client manage the records of one existing OVHcloud DNS zone. It does not manage the zone or its records.
+This context owns one OVHcloud DNS zone, the records declared for it, and the access that lets a controller such as `external-dns` manage more records in it.
 
 ## Language
+
+**Zone**:
+An OVHcloud DNS zone. It is adopted when it already exists and ordered when `create_zone` is true. It is never destroyed by this context.
+_Avoid_: Domain, hosted zone
+
+**Managed record**:
+A record declared in `records` and owned by Terraform: created when added, updated when changed and deleted when removed. Records created by anything else, such as `external-dns`, are not managed records.
+_Avoid_: Entry, DNS config
 
 **Service account**:
 An OVHcloud OAuth2 client with the `CLIENT_CREDENTIALS` flow, identified by a client ID and an IAM identity URN. This context creates exactly one per zone.
 _Avoid_: User, API key, application key
 
 **DNS policy**:
-The IAM policy that grants a fixed set of `dnsZone` actions on a single zone. It never targets more than one zone.
+The IAM policy that grants a fixed set of `dnsZone` actions on the zone. It never targets more than one zone.
 _Avoid_: Role, permission group
 
 **Additional identity**:

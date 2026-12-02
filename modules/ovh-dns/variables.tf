@@ -1,5 +1,5 @@
 variable "zone_name" {
-  description = "Name of the existing DNS zone the service account gets access to, for example example.com."
+  description = "Name of the DNS zone, for example example.com. It is adopted when it exists and ordered when create_zone is true."
   type        = string
   nullable    = false
 
@@ -9,10 +9,65 @@ variable "zone_name" {
   }
 }
 
-variable "zone_urn" {
-  description = "IAM URN of the zone. When null it is read with the ovh_domain_zone data source, which needs read access to the zone. Pass the zone_urn output of ovh-dns-zone to avoid that read."
+variable "create_zone" {
+  description = <<-EOT
+    false (default): the zone must already exist in the OVHcloud account. It is imported into the
+    state and nothing is ordered. true: the zone is created through the OVHcloud order workflow,
+    which needs a default payment method and permissions to place orders.
+  EOT
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "ovh_subsidiary" {
+  description = "OVHcloud subsidiary used to order the zone. Only used when create_zone is true; defaults to the subsidiary of the authenticated account."
   type        = string
   default     = null
+}
+
+variable "zone_template" {
+  description = "Template of the zone when it is created: stub (only NS records), basic, minimized or redirect. Ignored when the zone is imported. Changing it later is ignored by this module; it would replace the zone."
+  type        = string
+  default     = "stub"
+  nullable    = false
+
+  validation {
+    condition     = contains(["stub", "basic", "minimized", "redirect"], var.zone_template)
+    error_message = "zone_template must be one of stub, basic, minimized or redirect."
+  }
+}
+
+variable "records" {
+  description = <<-EOT
+    DNS records of the zone managed by this module, indexed by a name of your choice that identifies
+    each record in the state. Adding an entry creates the record, changing it updates the record and
+    removing it deletes the record. subdomain is the record name relative to the zone and can be an
+    empty string for the apex. ttl defaults to the zone TTL and must be at least 60 when set.
+  EOT
+  type = map(object({
+    subdomain = string
+    fieldtype = string
+    target    = string
+    ttl       = optional(number)
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = alltrue([for record in values(var.records) : can(regex("^[A-Z]+$", record.fieldtype))])
+    error_message = "fieldtype must be an uppercase record type such as A, AAAA, CNAME, TXT, MX or CAA."
+  }
+
+  validation {
+    condition     = alltrue([for record in values(var.records) : record.ttl == null || record.ttl >= 60])
+    error_message = "ttl must be at least 60 when set."
+  }
+
+  validation {
+    condition     = alltrue([for record in values(var.records) : trimspace(record.target) != ""])
+    error_message = "target must not be empty."
+  }
 }
 
 variable "service_account_name" {
