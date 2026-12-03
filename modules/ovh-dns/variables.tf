@@ -60,7 +60,7 @@ variable "records" {
   }
 
   validation {
-    condition     = alltrue([for record in values(var.records) : record.ttl == null || record.ttl >= 60])
+    condition     = alltrue([for record in values(var.records) : record.ttl == null ? true : record.ttl >= 60])
     error_message = "ttl must be at least 60 when set."
   }
 
@@ -76,7 +76,7 @@ variable "service_account_name" {
   default     = null
 
   validation {
-    condition     = var.service_account_name == null || trimspace(var.service_account_name) != ""
+    condition     = var.service_account_name == null ? true : trimspace(var.service_account_name) != ""
     error_message = "service_account_name must not be empty."
   }
 }

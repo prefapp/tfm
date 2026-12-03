@@ -82,6 +82,12 @@ resource "ovh_domain_zone" "this" {
     # module never destroys it. Remove the zone from the state first if it must be released.
     prevent_destroy = true
     ignore_changes  = [plan, ovh_subsidiary]
+
+    # ignore_changes hides a changed zone_name, so records would keep targeting the old zone.
+    postcondition {
+      condition     = self.name == var.zone_name
+      error_message = "zone_name no longer matches the managed zone. Create a separate module instance for another zone."
+    }
   }
 }
 

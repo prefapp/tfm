@@ -1,6 +1,13 @@
 mock_provider "ovh" {
   alias = "mock"
 
+  # The zone postcondition compares the managed zone name with var.zone_name.
+  mock_resource "ovh_domain_zone" {
+    defaults = {
+      name = "example.com"
+    }
+  }
+
   mock_data "ovh_order_cart_product_plan" {
     defaults = {
       selected_price = [{
@@ -255,4 +262,17 @@ run "rejects_a_lowercase_record_type" {
   }
 
   expect_failures = [var.records]
+}
+
+run "accepts_defaults_without_ttl_or_service_account_name" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      www = { subdomain = "www", fieldtype = "CNAME", target = "example.com." }
+    }
+  }
 }
