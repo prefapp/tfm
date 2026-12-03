@@ -4,7 +4,7 @@ variable "zone_name" {
   nullable    = false
 
   validation {
-    condition     = can(regex("^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]{2,}$", var.zone_name))
+    condition     = can(regex("^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+([a-z]{2,}|xn--[a-z0-9]([-a-z0-9]*[a-z0-9])?)$", var.zone_name))
     error_message = "zone_name must be a lowercase DNS name such as example.com."
   }
 }
@@ -71,7 +71,7 @@ variable "records" {
 }
 
 variable "service_account_name" {
-  description = "Name of the OAuth2 service account, which must be unique in the account. Defaults to dns-manager-<zone_name with dots replaced by dashes>."
+  description = "Name of the OAuth2 service account, which must be unique in the account. Defaults to dns-manager-<zone_name with dots replaced by dashes>. Zones such as a.b.example.com and a-b.example.com derive the same default, so set this explicitly for the second one."
   type        = string
   default     = null
 
@@ -138,7 +138,7 @@ variable "okms_id" {
 }
 
 variable "secret_path" {
-  description = "OKMS path of the credentials secret. Defaults to dns/<zone_name with dots replaced by dashes>/service-account. It must be new and is immutable after creation."
+  description = "OKMS path of the credentials secret. Defaults to dns/<zone_name with dots replaced by dashes>/service-account. It must be new and is immutable after creation. Zones such as a.b.example.com and a-b.example.com derive the same default, so set this explicitly for the second one."
   type        = string
   default     = null
 }

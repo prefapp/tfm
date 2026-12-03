@@ -276,3 +276,21 @@ run "accepts_defaults_without_ttl_or_service_account_name" {
     }
   }
 }
+
+run "accepts_a_punycode_tld" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  override_resource {
+    target = ovh_domain_zone.this
+    values = {
+      name = "example.xn--fiqs8s"
+    }
+  }
+
+  variables {
+    zone_name = "example.xn--fiqs8s"
+  }
+}
