@@ -264,6 +264,13 @@ variable "aws_managed_rules" {
     ])
     error_message = "Override action must be either 'none' or 'count'."
   }
+
+  validation {
+    condition = length(distinct([
+      for rule in var.aws_managed_rules : coalesce(rule.rule_name, "${rule.vendor_name}-${rule.name}")
+    ])) == length(var.aws_managed_rules)
+    error_message = "Rule names in aws_managed_rules must be unique. Set rule_name when the same managed rule group is added more than once."
+  }
 }
 
 ################################################################################
