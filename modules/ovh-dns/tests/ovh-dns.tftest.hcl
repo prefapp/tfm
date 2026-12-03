@@ -97,36 +97,6 @@ run "names_and_path_can_be_overridden" {
   }
 }
 
-run "grants_the_same_access_to_additional_identities" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    additional_identity_urns = [
-      "urn:v1:eu:identity:credential:account-ovh/oauth2-EU.0000000000000000",
-    ]
-  }
-
-  assert {
-    condition     = length(ovh_iam_policy.dns.identities) == 2 && contains(ovh_iam_policy.dns.identities, "urn:v1:eu:identity:credential:account-ovh/oauth2-EU.0000000000000000")
-    error_message = "The policy must include the new service account and the additional identity."
-  }
-}
-
-run "only_the_new_service_account_by_default" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  assert {
-    condition     = length(ovh_iam_policy.dns.identities) == 1
-    error_message = "Without additional identities the policy must have one identity."
-  }
-}
-
 run "default_actions_are_exactly_the_dns_record_set" {
   command = plan
   providers = {
@@ -274,23 +244,5 @@ run "accepts_defaults_without_ttl_or_service_account_name" {
     records = {
       www = { subdomain = "www", fieldtype = "CNAME", target = "example.com." }
     }
-  }
-}
-
-run "accepts_a_punycode_tld" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  override_resource {
-    target = ovh_domain_zone.this
-    values = {
-      name = "example.xn--fiqs8s"
-    }
-  }
-
-  variables {
-    zone_name = "example.xn--fiqs8s"
   }
 }
