@@ -85,7 +85,7 @@ resource "aws_wafv2_web_acl" "this" {
   dynamic "rule" {
     for_each = var.aws_managed_rules
     content {
-      name     = "${rule.value.vendor_name}-${rule.value.name}"
+      name     = coalesce(rule.value.rule_name, "${rule.value.vendor_name}-${rule.value.name}")
       priority = rule.value.priority
 
       override_action {
@@ -147,7 +147,100 @@ resource "aws_wafv2_web_acl" "this" {
               dynamic "ip_set_reference_statement" {
                 for_each = try(scope_down_statement.value.ip_set_reference, null) != null ? [scope_down_statement.value.ip_set_reference] : []
                 content {
-                  arn = try(ip_set_reference_statement.value.ip_set_arn, local.ip_set_arns[ip_set_reference_statement.value.ip_set_key])
+                  arn = ip_set_reference_statement.value.ip_set_arn != null ? ip_set_reference_statement.value.ip_set_arn : local.ip_set_arns[ip_set_reference_statement.value.ip_set_key]
+                }
+              }
+
+              dynamic "byte_match_statement" {
+                for_each = try(scope_down_statement.value.byte_match, null) != null ? [scope_down_statement.value.byte_match] : []
+                content {
+                  positional_constraint = byte_match_statement.value.positional_constraint
+                  search_string         = byte_match_statement.value.search_string
+
+                  dynamic "field_to_match" {
+                    for_each = [byte_match_statement.value.field_to_match]
+                    content {
+                      dynamic "uri_path" {
+                        for_each = try(field_to_match.value.uri_path, null) != null ? [1] : []
+                        content {}
+                      }
+                      dynamic "query_string" {
+                        for_each = try(field_to_match.value.query_string, null) != null ? [1] : []
+                        content {}
+                      }
+                      dynamic "single_header" {
+                        for_each = try(field_to_match.value.single_header, null) != null ? [field_to_match.value.single_header] : []
+                        content {
+                          name = single_header.value.name
+                        }
+                      }
+                    }
+                  }
+
+                  dynamic "text_transformation" {
+                    for_each = byte_match_statement.value.text_transformation
+                    content {
+                      priority = text_transformation.value.priority
+                      type     = text_transformation.value.type
+                    }
+                  }
+                }
+              }
+
+              dynamic "not_statement" {
+                for_each = try(scope_down_statement.value.not, null) != null ? [scope_down_statement.value.not] : []
+                content {
+                  statement {
+                    dynamic "geo_match_statement" {
+                      for_each = try(not_statement.value.geo_match, null) != null ? [not_statement.value.geo_match] : []
+                      content {
+                        country_codes = geo_match_statement.value.country_codes
+                      }
+                    }
+
+                    dynamic "ip_set_reference_statement" {
+                      for_each = try(not_statement.value.ip_set_reference, null) != null ? [not_statement.value.ip_set_reference] : []
+                      content {
+                        arn = ip_set_reference_statement.value.ip_set_arn != null ? ip_set_reference_statement.value.ip_set_arn : local.ip_set_arns[ip_set_reference_statement.value.ip_set_key]
+                      }
+                    }
+
+                    dynamic "byte_match_statement" {
+                      for_each = try(not_statement.value.byte_match, null) != null ? [not_statement.value.byte_match] : []
+                      content {
+                        positional_constraint = byte_match_statement.value.positional_constraint
+                        search_string         = byte_match_statement.value.search_string
+
+                        dynamic "field_to_match" {
+                          for_each = [byte_match_statement.value.field_to_match]
+                          content {
+                            dynamic "uri_path" {
+                              for_each = try(field_to_match.value.uri_path, null) != null ? [1] : []
+                              content {}
+                            }
+                            dynamic "query_string" {
+                              for_each = try(field_to_match.value.query_string, null) != null ? [1] : []
+                              content {}
+                            }
+                            dynamic "single_header" {
+                              for_each = try(field_to_match.value.single_header, null) != null ? [field_to_match.value.single_header] : []
+                              content {
+                                name = single_header.value.name
+                              }
+                            }
+                          }
+                        }
+
+                        dynamic "text_transformation" {
+                          for_each = byte_match_statement.value.text_transformation
+                          content {
+                            priority = text_transformation.value.priority
+                            type     = text_transformation.value.type
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -157,7 +250,7 @@ resource "aws_wafv2_web_acl" "this" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = replace("${rule.value.vendor_name}-${rule.value.name}", "-", "")
+        metric_name                = replace(coalesce(rule.value.rule_name, "${rule.value.vendor_name}-${rule.value.name}"), "-", "")
         sampled_requests_enabled   = true
       }
     }
@@ -437,6 +530,66 @@ resource "aws_wafv2_web_acl" "this" {
                       content {
                         priority = text_transformation.value.priority
                         type     = text_transformation.value.type
+                      }
+                    }
+                  }
+                }
+
+                dynamic "not_statement" {
+                  for_each = try(scope_down_statement.value.not, null) != null ? [scope_down_statement.value.not] : []
+                  content {
+                    statement {
+                      dynamic "geo_match_statement" {
+                        for_each = try(not_statement.value.geo_match, null) != null ? [not_statement.value.geo_match] : []
+                        content {
+                          country_codes = geo_match_statement.value.country_codes
+                        }
+                      }
+
+                      dynamic "ip_set_reference_statement" {
+                        for_each = try(not_statement.value.ip_set_reference, null) != null ? [not_statement.value.ip_set_reference] : []
+                        content {
+                          arn = try(
+                            ip_set_reference_statement.value.ip_set_arn,
+                            local.ip_set_arns[ip_set_reference_statement.value.ip_set_key]
+                          )
+                        }
+                      }
+
+                      dynamic "byte_match_statement" {
+                        for_each = try(not_statement.value.byte_match, null) != null ? [not_statement.value.byte_match] : []
+                        content {
+                          positional_constraint = byte_match_statement.value.positional_constraint
+                          search_string         = byte_match_statement.value.search_string
+
+                          dynamic "field_to_match" {
+                            for_each = [byte_match_statement.value.field_to_match]
+                            content {
+                              dynamic "uri_path" {
+                                for_each = try(field_to_match.value.uri_path, null) != null ? [1] : []
+                                content {}
+                              }
+                              dynamic "query_string" {
+                                for_each = try(field_to_match.value.query_string, null) != null ? [1] : []
+                                content {}
+                              }
+                              dynamic "single_header" {
+                                for_each = try(field_to_match.value.single_header, null) != null ? [field_to_match.value.single_header] : []
+                                content {
+                                  name = single_header.value.name
+                                }
+                              }
+                            }
+                          }
+
+                          dynamic "text_transformation" {
+                            for_each = byte_match_statement.value.text_transformation
+                            content {
+                              priority = text_transformation.value.priority
+                              type     = text_transformation.value.type
+                            }
+                          }
+                        }
                       }
                     }
                   }
