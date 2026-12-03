@@ -113,6 +113,7 @@ No modules.
 | [ovh_iam_policy.dns](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
 | [ovh_me_api_oauth2_client.dns](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/me_api_oauth2_client) | resource |
 | [ovh_okms_secret.credentials](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/okms_secret) | resource |
+| [ovh_domain_zone.adopted](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/domain_zone) | data source |
 | [ovh_me.account](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/me) | data source |
 | [ovh_order_cart.cart](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/order_cart) | data source |
 | [ovh_order_cart_product_plan.zone](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/order_cart_product_plan) | data source |
@@ -155,7 +156,7 @@ No modules.
 
 ## Lifecycle and Security Notes
 
-- The `import` block is skipped when `create_zone` is true and is a no-op once the zone is in the state, so it can stay in the configuration. Leave it there: if an adopted zone is deleted outside Terraform, the next plan fails with `Cannot import non-existent remote object` instead of ordering a new zone. Without the block, a zone missing from the state would be created through an order.
+- The `import` block is skipped when `create_zone` is true and is a no-op once the zone is in the state, so it can stay in the configuration. With `create_zone = false`, a `ovh_domain_zone` data source also reads the zone on every plan, so a zone deleted outside Terraform makes the plan fail instead of being ordered again. This needs the `dnsZone:apiovh:get` permission that adoption already requires.
 - The zone has `prevent_destroy`, because deleting it goes through the order termination workflow and cannot be undone. A `destroy` of the whole configuration therefore fails; remove the zone from the state first if it must be released.
 - `plan` and `ovh_subsidiary` of the zone are excluded from change detection, so an adopted zone never plans a replacement. `zone_template` is only used when the zone is created.
 - The client secret is stored in the Terraform state, and the OKMS secret contains the same value. Use an encrypted backend with tightly restricted access.

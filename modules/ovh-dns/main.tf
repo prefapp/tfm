@@ -45,6 +45,16 @@ data "ovh_order_cart_product_plan" "zone" {
   plan_code      = "zone"
 }
 
+# Fails the plan when an adopted zone no longer exists. Without it, a zone deleted outside
+# Terraform is dropped from the state on refresh and the next apply would order it again, because
+# the import block is skipped for resources already in the state and prevent_destroy does not
+# block a creation.
+data "ovh_domain_zone" "adopted" {
+  count = var.create_zone ? 0 : 1
+
+  name = var.zone_name
+}
+
 # Adopts an existing zone. The block is a no-op once the zone is in the state, and it is skipped
 # entirely when create_zone is true.
 import {

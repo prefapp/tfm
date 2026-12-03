@@ -1,6 +1,6 @@
 ## Lifecycle and Security Notes
 
-- The `import` block is skipped when `create_zone` is true and is a no-op once the zone is in the state, so it can stay in the configuration. Leave it there: if an adopted zone is deleted outside Terraform, the next plan fails with `Cannot import non-existent remote object` instead of ordering a new zone. Without the block, a zone missing from the state would be created through an order.
+- The `import` block is skipped when `create_zone` is true and is a no-op once the zone is in the state, so it can stay in the configuration. With `create_zone = false`, a `ovh_domain_zone` data source also reads the zone on every plan, so a zone deleted outside Terraform makes the plan fail instead of being ordered again. This needs the `dnsZone:apiovh:get` permission that adoption already requires.
 - The zone has `prevent_destroy`, because deleting it goes through the order termination workflow and cannot be undone. A `destroy` of the whole configuration therefore fails; remove the zone from the state first if it must be released.
 - `plan` and `ovh_subsidiary` of the zone are excluded from change detection, so an adopted zone never plans a replacement. `zone_template` is only used when the zone is created.
 - The client secret is stored in the Terraform state, and the OKMS secret contains the same value. Use an encrypted backend with tightly restricted access.
