@@ -188,6 +188,24 @@ variable "aws_managed_rules" {
         override_action = "none"
       }
     ]
+
+    rule_name (optional) overrides the default rule name "<vendor_name>-<name>", so the
+    same managed rule group can be added twice (e.g. once in count for a subset of traffic
+    and once enforced for the rest).
+
+    scope_down_statement supports geo_match, ip_set_reference, byte_match and not
+    (wrapping geo_match, ip_set_reference or byte_match). Example, enforce everywhere
+    except one host:
+      scope_down_statement = {
+        not = {
+          byte_match = {
+            positional_constraint = "EXACTLY"
+            search_string         = "api.example.com"
+            field_to_match        = { single_header = { name = "host" } }
+            text_transformation   = [{ priority = 0, type = "LOWERCASE" }]
+          }
+        }
+      }
   EOT
   type = list(object({
     name                  = string
@@ -196,7 +214,47 @@ variable "aws_managed_rules" {
     override_action       = optional(string, "none")
     rule_action_overrides = optional(map(string), {})
     version               = optional(string, null)
-    scope_down_statement  = optional(any, null)
+    scope_down_statement = optional(object({
+      geo_match = optional(object({ country_codes = list(string) }))
+      ip_set_reference = optional(object({
+        ip_set_key = optional(string)
+        ip_set_arn = optional(string)
+      }))
+      byte_match = optional(object({
+        positional_constraint = string
+        search_string         = string
+        field_to_match = object({
+          uri_path      = optional(object({}))
+          query_string  = optional(object({}))
+          single_header = optional(object({ name = string }))
+        })
+        text_transformation = list(object({
+          priority = number
+          type     = string
+        }))
+      }))
+      not = optional(object({
+        geo_match = optional(object({ country_codes = list(string) }))
+        ip_set_reference = optional(object({
+          ip_set_key = optional(string)
+          ip_set_arn = optional(string)
+        }))
+        byte_match = optional(object({
+          positional_constraint = string
+          search_string         = string
+          field_to_match = object({
+            uri_path      = optional(object({}))
+            query_string  = optional(object({}))
+            single_header = optional(object({ name = string }))
+          })
+          text_transformation = list(object({
+            priority = number
+            type     = string
+          }))
+        }))
+      }))
+    }), null)
+    rule_name = optional(string, null)
   }))
   default = []
 
@@ -205,6 +263,13 @@ variable "aws_managed_rules" {
       for rule in var.aws_managed_rules : contains(["none", "count"], rule.override_action)
     ])
     error_message = "Override action must be either 'none' or 'count'."
+  }
+
+  validation {
+    condition = length(distinct([
+      for rule in var.aws_managed_rules : coalesce(rule.rule_name, "${rule.vendor_name}-${rule.name}")
+    ])) == length(var.aws_managed_rules)
+    error_message = "Rule names in aws_managed_rules must be unique. Set rule_name when the same managed rule group is added more than once."
   }
 }
 

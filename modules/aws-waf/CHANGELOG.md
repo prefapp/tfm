@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/prefapp/tfm/compare/aws-waf-v0.2.0...aws-waf-v0.3.0) (2026-12-03)
+
+
+### Features
+
+* **aws-waf:** support byte_match and not in scope-down statements and optional rule_name for managed rules ([#1493](https://github.com/prefapp/tfm/issues/1493)) ([8ffbf9c](https://github.com/prefapp/tfm/commit/8ffbf9cb4a3c361f72717635b43cdfe038c43b6a))
+
 ## [0.2.0](https://github.com/prefapp/tfm/compare/aws-waf-v0.1.0...aws-waf-v0.2.0) (2026-02-06)
 
 
