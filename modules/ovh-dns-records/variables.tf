@@ -44,15 +44,15 @@ variable "records" {
   validation {
     condition = alltrue([
       for record in values(var.records) :
-      !endswith(record.subdomain, ".") && record.subdomain != var.zone_name && !endswith(record.subdomain, ".${var.zone_name}")
+      !endswith(record.subdomain, ".") && lower(record.subdomain) != var.zone_name && !endswith(lower(record.subdomain), ".${var.zone_name}")
     ])
     error_message = "subdomain is relative to the zone: use \"www\" (or \"\" for the apex), not \"www.example.com\" or a name ending in a dot."
   }
 
   validation {
     condition = length(distinct([
-      for record in values(var.records) : "${record.subdomain}|${record.fieldtype}|${record.target}"
+      for record in values(var.records) : "${lower(record.subdomain)}|${record.fieldtype}|${record.target}"
     ])) == length(var.records)
-    error_message = "Two entries of records describe the same record (subdomain, fieldtype and target)."
+    error_message = "Two entries of records describe the same record (subdomain, fieldtype and target). The subdomain is not case sensitive."
   }
 }

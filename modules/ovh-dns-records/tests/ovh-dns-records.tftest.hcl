@@ -200,3 +200,53 @@ run "accepts_records_that_differ_in_target_or_type" {
     error_message = "Round-robin records and records of another type must be accepted."
   }
 }
+
+run "rejects_a_mixed_case_full_name_as_subdomain" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      www = { subdomain = "WWW.EXAMPLE.COM", fieldtype = "A", target = "192.0.2.1" }
+    }
+  }
+
+  expect_failures = [var.records]
+}
+
+run "rejects_duplicate_records_that_differ_only_in_subdomain_case" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      lower = { subdomain = "www", fieldtype = "A", target = "192.0.2.1" }
+      upper = { subdomain = "WWW", fieldtype = "A", target = "192.0.2.1" }
+    }
+  }
+
+  expect_failures = [var.records]
+}
+
+run "keeps_the_target_case_sensitive" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      one = { subdomain = "txt", fieldtype = "TXT", target = "\"Token-ABC\"" }
+      two = { subdomain = "txt", fieldtype = "TXT", target = "\"token-abc\"" }
+    }
+  }
+
+  assert {
+    condition     = length(ovh_domain_zone_record.this) == 2
+    error_message = "TXT values that differ only by case are different records."
+  }
+}
