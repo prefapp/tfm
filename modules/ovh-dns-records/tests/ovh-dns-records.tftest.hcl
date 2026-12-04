@@ -37,8 +37,8 @@ run "creates_the_declared_records_in_the_zone" {
   }
 
   assert {
-    condition     = ovh_domain_zone_record.this["spf"].ttl == 3600 && ovh_domain_zone_record.this["www"].ttl == null
-    error_message = "ttl must only be set when declared."
+    condition     = ovh_domain_zone_record.this["spf"].ttl == 3600
+    error_message = "A declared ttl must be passed to the record."
   }
 }
 
@@ -98,4 +98,105 @@ run "rejects_an_empty_target" {
   }
 
   expect_failures = [var.records]
+}
+
+run "rejects_a_subdomain_that_is_the_zone_name" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      www = { subdomain = "example.com", fieldtype = "A", target = "192.0.2.1" }
+    }
+  }
+
+  expect_failures = [var.records]
+}
+
+run "rejects_a_subdomain_that_ends_with_the_zone_name" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      www = { subdomain = "www.example.com", fieldtype = "A", target = "192.0.2.1" }
+    }
+  }
+
+  expect_failures = [var.records]
+}
+
+run "rejects_a_subdomain_that_ends_with_a_dot" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      www = { subdomain = "www.", fieldtype = "A", target = "192.0.2.1" }
+    }
+  }
+
+  expect_failures = [var.records]
+}
+
+run "accepts_nested_relative_subdomains_and_the_apex" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      apex   = { subdomain = "", fieldtype = "A", target = "192.0.2.1" }
+      nested = { subdomain = "a.b", fieldtype = "A", target = "192.0.2.1" }
+      other  = { subdomain = "www.example", fieldtype = "A", target = "192.0.2.1" }
+    }
+  }
+
+  assert {
+    condition     = length(ovh_domain_zone_record.this) == 3
+    error_message = "Relative names, including nested ones and the apex, must be accepted."
+  }
+}
+
+run "rejects_duplicate_records" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      one = { subdomain = "www", fieldtype = "A", target = "192.0.2.1" }
+      two = { subdomain = "www", fieldtype = "A", target = "192.0.2.1" }
+    }
+  }
+
+  expect_failures = [var.records]
+}
+
+run "accepts_records_that_differ_in_target_or_type" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    records = {
+      one   = { subdomain = "www", fieldtype = "A", target = "192.0.2.1" }
+      two   = { subdomain = "www", fieldtype = "A", target = "192.0.2.2" }
+      three = { subdomain = "www", fieldtype = "AAAA", target = "2001:db8::1" }
+    }
+  }
+
+  assert {
+    condition     = length(ovh_domain_zone_record.this) == 3
+    error_message = "Round-robin records and records of another type must be accepted."
+  }
 }

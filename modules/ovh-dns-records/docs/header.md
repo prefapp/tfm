@@ -9,6 +9,14 @@ This module manages the **records** of an existing OVHcloud DNS zone. Nothing el
 
 Access is granted outside this module: the credentials of the caller must already be allowed to read the zone and to create, change and delete its records (`dnsZone:apiovh:get`, `dnsZone:apiovh:record/get`, `dnsZone:apiovh:record/create`, `dnsZone:apiovh:record/edit`, `dnsZone:apiovh:record/delete` and `dnsZone:apiovh:refresh`).
 
+## Prerequisites
+
+- The zone must already exist, and the credentials that run the module must have access to it.
+  Both are granted by the account administrator, not by this module.
+- In Firestartr, Prefapp is the OVHcloud partner: zones and access are granted with
+  `firestartr-customer-ovh-dns`. Ask for the zone to be added to your customer before using this module.
+- Records only resolve if the domain is delegated to the zone `name_servers`.
+
 ## Key Features
 
 - **Fails closed**: a zone the caller cannot access stops the plan.

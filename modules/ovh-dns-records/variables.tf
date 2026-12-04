@@ -13,8 +13,9 @@ variable "records" {
   description = <<-EOT
     DNS records of the zone managed by this module, indexed by a name of your choice that identifies
     each record in the state. Adding an entry creates the record, changing it updates the record and
-    removing it deletes the record. subdomain is the record name relative to the zone and can be an
-    empty string for the apex. ttl defaults to the zone TTL and must be at least 60 when set.
+    removing it deletes the record. subdomain is the record name relative to the zone ("www", or an
+    empty string for the apex), never the full name: "www.example.com" or a name ending in a dot would
+    create "www.example.com.example.com". ttl defaults to the zone TTL and must be at least 60 when set.
   EOT
   type = map(object({
     subdomain = string
@@ -38,5 +39,20 @@ variable "records" {
   validation {
     condition     = alltrue([for record in values(var.records) : trimspace(record.target) != ""])
     error_message = "target must not be empty."
+  }
+
+  validation {
+    condition = alltrue([
+      for record in values(var.records) :
+      !endswith(record.subdomain, ".") && record.subdomain != var.zone_name && !endswith(record.subdomain, ".${var.zone_name}")
+    ])
+    error_message = "subdomain is relative to the zone: use \"www\" (or \"\" for the apex), not \"www.example.com\" or a name ending in a dot."
+  }
+
+  validation {
+    condition = length(distinct([
+      for record in values(var.records) : "${record.subdomain}|${record.fieldtype}|${record.target}"
+    ])) == length(var.records)
+    error_message = "Two entries of records describe the same record (subdomain, fieldtype and target)."
   }
 }

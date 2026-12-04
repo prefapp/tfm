@@ -10,6 +10,14 @@ This module manages the **records** of an existing OVHcloud DNS zone. Nothing el
 
 Access is granted outside this module: the credentials of the caller must already be allowed to read the zone and to create, change and delete its records (`dnsZone:apiovh:get`, `dnsZone:apiovh:record/get`, `dnsZone:apiovh:record/create`, `dnsZone:apiovh:record/edit`, `dnsZone:apiovh:record/delete` and `dnsZone:apiovh:refresh`).
 
+## Prerequisites
+
+- The zone must already exist, and the credentials that run the module must have access to it.
+  Both are granted by the account administrator, not by this module.
+- In Firestartr, Prefapp is the OVHcloud partner: zones and access are granted with
+  `firestartr-customer-ovh-dns`. Ask for the zone to be added to your customer before using this module.
+- Records only resolve if the domain is delegated to the zone `name_servers`.
+
 ## Key Features
 
 - **Fails closed**: a zone the caller cannot access stops the plan.
@@ -68,7 +76,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_records"></a> [records](#input\_records) | DNS records of the zone managed by this module, indexed by a name of your choice that identifies<br/>each record in the state. Adding an entry creates the record, changing it updates the record and<br/>removing it deletes the record. subdomain is the record name relative to the zone and can be an<br/>empty string for the apex. ttl defaults to the zone TTL and must be at least 60 when set. | <pre>map(object({<br/>    subdomain = string<br/>    fieldtype = string<br/>    target    = string<br/>    ttl       = optional(number)<br/>  }))</pre> | `{}` | no |
+| <a name="input_records"></a> [records](#input\_records) | DNS records of the zone managed by this module, indexed by a name of your choice that identifies<br/>each record in the state. Adding an entry creates the record, changing it updates the record and<br/>removing it deletes the record. subdomain is the record name relative to the zone ("www", or an<br/>empty string for the apex), never the full name: "www.example.com" or a name ending in a dot would<br/>create "www.example.com.example.com". ttl defaults to the zone TTL and must be at least 60 when set. | <pre>map(object({<br/>    subdomain = string<br/>    fieldtype = string<br/>    target    = string<br/>    ttl       = optional(number)<br/>  }))</pre> | `{}` | no |
 | <a name="input_zone_name"></a> [zone\_name](#input\_zone\_name) | Name of an existing DNS zone, for example example.com. The credentials used to run the module must have access to it. | `string` | n/a | yes |
 
 ## Outputs
@@ -83,7 +91,8 @@ No modules.
 
 ## Lifecycle and Security Notes
 
-- The module only manages the records declared in `records`. Records created by anything else, such as `external-dns`, are not touched. The records created by this module must not collide with the ones another tool writes.
+- The module only manages the records declared in `records`. Records created by anything else, such as `external-dns`, are not touched. The records created by this module must not collide with the ones another tool writes: `external-dns` must not manage names that are in `records`.
+- A record has a single owner. Every project of a customer may be able to write in the same zones, so if two claims declare the same record, each apply overwrites the other.
 - Adding an entry to `records` creates the record, changing it updates the record and removing it deletes the record. A record that already exists is not adopted: creating it again fails or duplicates it, so import it first (see below).
 
 ## Importing an existing record
