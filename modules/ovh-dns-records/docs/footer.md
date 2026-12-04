@@ -1,6 +1,7 @@
 ## Lifecycle and Security Notes
 
 - The module only manages the records declared in `records`. Records created by anything else, such as `external-dns`, are not touched. The records created by this module must not collide with the ones another tool writes: `external-dns` must not manage names that are in `records`.
+- Moving a record to the apex (`subdomain = ""`) or removing its `ttl` recreates the record (new record ID and a short gap), because the provider does not send empty values when it updates a record in place and would otherwise report success without changing anything. Any other change, such as renaming it, changing its target or setting another `ttl`, is an in-place update.
 - A record has a single owner. Every project of a customer may be able to write in the same zones, so if two claims declare the same record, each apply overwrites the other.
 - Adding an entry to `records` creates the record, changing it updates the record and removing it deletes the record. A record that already exists is not adopted: creating it again fails or duplicates it, so import it first (see below).
 
