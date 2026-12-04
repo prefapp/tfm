@@ -47,7 +47,7 @@ resource "ovh_cloud_project_kube_nodepool" "production" {
   min_nodes          = each.value.min_nodes
   max_nodes          = each.value.max_nodes
   autoscale          = var.autoscale
-  anti_affinity      = var.anti_affinity
+  anti_affinity      = coalesce(each.value.anti_affinity, var.anti_affinity)
   availability_zones = length(each.value.availability_zones) > 0 ? each.value.availability_zones : null
 
   dynamic "template" {
@@ -71,6 +71,11 @@ resource "ovh_cloud_project_kube_nodepool" "production" {
     precondition {
       condition     = can(regex("^[a-z0-9-]+$", "${var.cluster_name}-${each.key}"))
       error_message = "The node pool name '${var.cluster_name}-${each.key}' may contain only lowercase letters, numbers, and hyphens (-), as required by OVHcloud."
+    }
+
+    precondition {
+      condition     = !coalesce(each.value.anti_affinity, var.anti_affinity) || each.value.max_nodes <= 5
+      error_message = "The node pool '${each.key}' uses anti-affinity, so max_nodes must be 5 or less, as required by OVHcloud."
     }
   }
 }
