@@ -15,6 +15,9 @@ An OVHcloud-managed Kubernetes control plane in a Public Cloud project and regio
 **node pool**:
 A named group of worker nodes belonging to an MKS cluster. A pool can be pinned to an availability zone and configured with capacity bounds.
 
+**anti-affinity**:
+Placing the nodes of one node pool on distinct hypervisors. It is set per pool, defaulting to the module-level value; OVHcloud limits such a pool to 5 nodes and treats the setting as immutable, so changing it recreates the pool.
+
 **network discovery**:
 Selecting an existing private network by exact name and its subnet by CIDR within the cluster's region. The MKS cluster module does not own those network resources.
 

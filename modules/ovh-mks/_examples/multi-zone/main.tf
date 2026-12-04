@@ -13,7 +13,7 @@ module "ovh_mks" {
 
   node_flavor   = "<available-flavor>"
   autoscale     = true
-  anti_affinity = true
+  anti_affinity = false
 
   node_pools = {
     zone-a = {
@@ -21,6 +21,9 @@ module "ovh_mks" {
       min_nodes          = 1
       max_nodes          = 3
       availability_zones = ["eu-west-par-a"]
+      # Overrides the module-level anti_affinity for this pool only.
+      # OVHcloud limits anti-affinity pools to 5 nodes.
+      anti_affinity = true
     }
     zone-b = {
       desired_nodes      = 0

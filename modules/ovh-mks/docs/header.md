@@ -19,7 +19,7 @@ Use it for a free control-plane cluster, a single-region cluster with one pool, 
 - **Managed cluster**: Provisions an OVHcloud MKS cluster with a selected region, plan, Kubernetes version, and update policy.
 - **Existing-network discovery**: Selects the private network by exact name and subnet by CIDR in the cluster region.
 - **Flexible node pools**: Creates one or more named pools with independent capacity limits and optional zone placement.
-- **Autoscaling and placement**: Configures pool autoscaling and anti-affinity consistently across the pools.
+- **Autoscaling and placement**: Configures autoscaling for all pools, and anti-affinity with a module-level default that each pool can override.
 - **Kubernetes node customization**: Optionally applies labels, annotations, taints, and the unschedulable setting to nodes in each pool.
 - **Sensitive kubeconfig**: Exposes the cluster kubeconfig only as a sensitive Terraform output.
 
@@ -43,12 +43,13 @@ module "ovh_mks" {
 
   node_flavor   = "<available-flavor>"
   autoscale     = true
-  anti_affinity = true
+  anti_affinity = false
   node_pools = {
     zone-a = {
       min_nodes          = 1
       max_nodes          = 3
       availability_zones = ["eu-west-par-a"]
+      anti_affinity      = true # overrides the module-level default for this pool
       labels             = { workload = "general" }
     }
     zone-b = {
@@ -64,6 +65,8 @@ module "ovh_mks" {
   }
 }
 ```
+
+The module-level `anti_affinity` is the default for every pool; set `anti_affinity` inside a pool to override it for that pool only. OVHcloud places the nodes of an anti-affinity pool on distinct hypervisors and limits such a pool to 5 nodes, so `max_nodes` must not exceed 5. Anti-affinity is immutable in OVHcloud: changing the effective value of a pool, either in the pool or through the module-level default it inherits, destroys and recreates that pool and its nodes.
 
 To reserve a pool for selected workloads, configure a taint and optionally a node label on that pool. Workloads must tolerate the taint; use a node selector or node affinity for the label when they must run only on that pool. Taints alone do not attract workloads or provide exclusive node placement.
 

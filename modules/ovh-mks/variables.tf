@@ -56,12 +56,13 @@ variable "node_flavor" {
 }
 
 variable "node_pools" {
-  description = "Cluster node pools with non-negative integer capacities where min_nodes <= max_nodes and, when desired_nodes is set, min_nodes <= desired_nodes <= max_nodes; an empty availability_zones list leaves zone placement unspecified. Optional template metadata and taints customize the Kubernetes nodes created in each pool."
+  description = "Cluster node pools with non-negative integer capacities where min_nodes <= max_nodes and, when desired_nodes is set, min_nodes <= desired_nodes <= max_nodes; an empty availability_zones list leaves zone placement unspecified. Optional anti_affinity overrides the module-level anti_affinity for that pool; changing the effective value recreates the pool, and OVHcloud limits anti-affinity pools to 5 nodes. Optional template metadata and taints customize the Kubernetes nodes created in each pool."
   type = map(object({
     desired_nodes      = optional(number)
     min_nodes          = number
     max_nodes          = number
     availability_zones = list(string)
+    anti_affinity      = optional(bool)
     labels             = optional(map(string), {})
     annotations        = optional(map(string), {})
     taints = optional(list(object({
@@ -115,7 +116,7 @@ variable "autoscale" {
 }
 
 variable "anti_affinity" {
-  description = "Enable anti-affinity for instances in each node pool."
+  description = "Default anti-affinity for node pools that do not set their own anti_affinity. Changing the effective value of a pool recreates that pool."
   type        = bool
 }
 
