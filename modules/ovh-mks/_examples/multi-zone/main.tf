@@ -30,6 +30,8 @@ module "ovh_mks" {
       min_nodes          = 0
       max_nodes          = 3
       availability_zones = ["eu-west-par-b"]
+      # Overrides the module-level node_flavor for this pool only.
+      node_flavor = "<other-available-flavor>"
     }
     zone-c = {
       desired_nodes      = 0

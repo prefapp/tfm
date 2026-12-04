@@ -18,6 +18,9 @@ A named group of worker nodes belonging to an MKS cluster. A pool can be pinned 
 **anti-affinity**:
 Placing the nodes of one node pool on distinct hypervisors. It is set per pool, defaulting to the module-level value; OVHcloud limits such a pool to 5 nodes and treats the setting as immutable, so changing it recreates the pool.
 
+**node flavor**:
+The instance type of the worker nodes in a pool. It is set per pool, defaulting to the module-level value; OVHcloud treats it as immutable, so changing the effective flavor of a pool recreates that pool.
+
 **network discovery**:
 Selecting an existing private network by exact name and its subnet by CIDR within the cluster's region. The MKS cluster module does not own those network resources.
 
