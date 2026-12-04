@@ -1,4 +1,4 @@
-# OVHcloud DNS
+# OVHcloud DNS Records
 
 This context owns the records of one existing OVHcloud DNS zone. The zone, and the access to it, belong to the account administrator.
 

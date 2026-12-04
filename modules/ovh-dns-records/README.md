@@ -20,7 +20,7 @@ Access is granted outside this module: the credentials of the caller must alread
 
 ```hcl
 module "dns" {
-  source = "git::https://github.com/prefapp/tfm.git//modules/ovh-dns?ref=ovh-dns-v0.1.0"
+  source = "git::https://github.com/prefapp/tfm.git//modules/ovh-dns-records?ref=ovh-dns-records-v0.1.0"
 
   zone_name = "example.com"
 
@@ -44,7 +44,7 @@ module "dns" {
 
 | Name | Version |
 | ---- | ------- |
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.7.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.10.0 |
 | <a name="requirement_ovh"></a> [ovh](#requirement\_ovh) | >= 2.20.0, < 3.0.0 |
 
 ## Providers
@@ -102,7 +102,7 @@ terraform import 'module.dns.ovh_domain_zone_record.this["www"]' '123456.example
 
 ## Examples
 
-- [Records](https://github.com/prefapp/tfm/tree/main/modules/ovh-dns/_examples/records) — two records in an existing zone.
+- [Records](https://github.com/prefapp/tfm/tree/main/modules/ovh-dns-records/_examples/records) — two records in an existing zone.
 
 ## Resources
 

@@ -19,7 +19,7 @@ terraform import 'module.dns.ovh_domain_zone_record.this["www"]' '123456.example
 
 ## Examples
 
-- [Records](https://github.com/prefapp/tfm/tree/main/modules/ovh-dns/_examples/records) — two records in an existing zone.
+- [Records](https://github.com/prefapp/tfm/tree/main/modules/ovh-dns-records/_examples/records) — two records in an existing zone.
 
 ## Resources
 

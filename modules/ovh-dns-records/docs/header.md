@@ -19,7 +19,7 @@ Access is granted outside this module: the credentials of the caller must alread
 
 ```hcl
 module "dns" {
-  source = "git::https://github.com/prefapp/tfm.git//modules/ovh-dns?ref=ovh-dns-v0.1.0"
+  source = "git::https://github.com/prefapp/tfm.git//modules/ovh-dns-records?ref=ovh-dns-records-v0.1.0"
 
   zone_name = "example.com"
 
