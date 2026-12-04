@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/prefapp/tfm/compare/ovh-mks-v0.4.0...ovh-mks-v0.5.0) (2026-12-04)
+
+
+### Features
+
+* **ovh-mks:** allow per-pool node_flavor override ([#1499](https://github.com/prefapp/tfm/issues/1499)) ([3fd58b8](https://github.com/prefapp/tfm/commit/3fd58b83849fc028ccaae927c8b98e0f9985edb8))
+
 ## [0.4.0](https://github.com/prefapp/tfm/compare/ovh-mks-v0.3.0...ovh-mks-v0.4.0) (2026-12-04)
 
 
