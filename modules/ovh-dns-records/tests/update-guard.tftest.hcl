@@ -1,5 +1,5 @@
-# The provider does not send empty values when it updates a record in place. Moving a record to the apex
-# or removing its ttl is therefore applied as a replacement, driven by terraform_data.update_guard.
+# The provider leaves an empty subdomain out of the request when it updates a record in place. Moving a
+# record to the apex is therefore applied as a replacement, driven by terraform_data.update_guard.
 # These runs check the trigger on top of the state created by the first run.
 
 mock_provider "ovh" {
@@ -20,8 +20,8 @@ run "creates_the_record" {
   }
 
   assert {
-    condition     = terraform_data.update_guard["www"].input == { apex = false, default_ttl = false }
-    error_message = "A record with a subdomain and a ttl must not be marked as apex or default ttl."
+    condition     = terraform_data.update_guard["www"].input == { apex = false }
+    error_message = "A record with a subdomain must not be marked as apex."
   }
 }
 
@@ -43,7 +43,7 @@ run "moving_to_the_apex_changes_the_trigger" {
   }
 }
 
-run "removing_the_ttl_changes_the_trigger" {
+run "removing_the_ttl_stays_an_update" {
   command = plan
   providers = {
     ovh = ovh.mock
@@ -56,8 +56,8 @@ run "removing_the_ttl_changes_the_trigger" {
   }
 
   assert {
-    condition     = terraform_data.update_guard["www"].input.default_ttl == true
-    error_message = "Removing the ttl must change the trigger so the record is replaced."
+    condition     = terraform_data.update_guard["www"].input == { apex = false }
+    error_message = "Removing the ttl must stay an in-place update: the provider sends ttl 0, which means the zone TTL."
   }
 }
 
@@ -74,7 +74,7 @@ run "other_updates_keep_the_trigger" {
   }
 
   assert {
-    condition     = terraform_data.update_guard["www"].input == { apex = false, default_ttl = false }
-    error_message = "Renaming a record, changing its target or setting another ttl must stay an in-place update."
+    condition     = terraform_data.update_guard["www"].input == { apex = false }
+    error_message = "Renaming a record, changing its target or its ttl must stay an in-place update."
   }
 }

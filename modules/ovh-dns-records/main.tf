@@ -4,17 +4,16 @@ data "ovh_domain_zone" "this" {
   name = var.zone_name
 }
 
-# The provider only sends the fields that are not empty when it updates a record in place. Moving a
-# record to the apex (subdomain "") or removing its ttl would then be accepted and silently not applied,
-# and every following plan would show the same change again. Those two changes recreate the record
-# instead: the trigger changes only when subdomain becomes or stops being empty, or when ttl is set or
-# unset, so any other update stays in place.
+# The provider leaves the subdomain out of the request when it is empty, so moving a record in place to
+# the apex (subdomain "") would be accepted and silently not applied, and every following plan would show
+# the same change again. That change recreates the record instead: the trigger changes only when the
+# subdomain becomes or stops being empty, so any other update stays in place. The ttl needs nothing
+# similar: the provider sends 0 when it is not set, which OVHcloud reads as "use the zone TTL".
 resource "terraform_data" "update_guard" {
   for_each = var.records
 
   input = {
-    apex        = each.value.subdomain == ""
-    default_ttl = each.value.ttl == null
+    apex = each.value.subdomain == ""
   }
 }
 
