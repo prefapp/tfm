@@ -12,13 +12,13 @@
 
 This module provisions an OVHcloud Managed Kubernetes Service (MKS) cluster and its node pools in an existing Public Cloud project. It discovers the project, private network, and subnet from the supplied project selector, network name, subnet CIDR, and cluster region; the network and subnet are not created by this module.
 
-Use it for a free control-plane cluster, a single-region cluster with one pool, or a standard multi-zone cluster with separate pools per availability zone. The cluster's Kubernetes version and update policy are configurable, and node pools support optional desired capacity, minimum/maximum capacity, autoscaling, anti-affinity, availability-zone placement, Kubernetes node labels and annotations, taints, and the unschedulable setting.
+Use it for a free control-plane cluster, a single-region cluster with one pool, or a standard multi-zone cluster with separate pools per availability zone. The cluster's Kubernetes version and update policy are configurable, and node pools support optional desired capacity, minimum/maximum capacity, autoscaling, anti-affinity, node flavor, availability-zone placement, Kubernetes node labels and annotations, taints, and the unschedulable setting.
 
 ## Key Features
 
 - **Managed cluster**: Provisions an OVHcloud MKS cluster with a selected region, plan, Kubernetes version, and update policy.
 - **Existing-network discovery**: Selects the private network by exact name and subnet by CIDR in the cluster region.
-- **Flexible node pools**: Creates one or more named pools with independent capacity limits and optional zone placement.
+- **Flexible node pools**: Creates one or more named pools with independent capacity limits, flavor, and optional zone placement.
 - **Autoscaling and placement**: Configures autoscaling for all pools, and anti-affinity with a module-level default that each pool can override.
 - **Kubernetes node customization**: Optionally applies labels, annotations, taints, and the unschedulable setting to nodes in each pool.
 - **Sensitive kubeconfig**: Exposes the cluster kubeconfig only as a sensitive Terraform output.
@@ -56,6 +56,7 @@ module "ovh_mks" {
       min_nodes          = 0
       max_nodes          = 3
       availability_zones = ["eu-west-par-b"]
+      node_flavor        = "<other-available-flavor>" # overrides the module-level default for this pool
     }
     zone-c = {
       min_nodes          = 0
@@ -67,6 +68,8 @@ module "ovh_mks" {
 ```
 
 The module-level `anti_affinity` is the default for every pool; set `anti_affinity` inside a pool to override it for that pool only. OVHcloud places the nodes of an anti-affinity pool on distinct hypervisors and limits such a pool to 5 nodes, so `max_nodes` must not exceed 5. Anti-affinity is immutable in OVHcloud: changing the effective value of a pool, either in the pool or through the module-level default it inherits, destroys and recreates that pool and its nodes.
+
+The module-level `node_flavor` is likewise the default for every pool; set `node_flavor` inside a pool to override it for that pool only, for example to give one pool more memory or CPU than the rest. The flavor is immutable in OVHcloud: changing the effective flavor of a pool, either in the pool or through the module-level default it inherits, destroys and recreates that pool and its nodes.
 
 To reserve a pool for selected workloads, configure a taint and optionally a node label on that pool. Workloads must tolerate the taint; use a node selector or node affinity for the label when they must run only on that pool. Taints alone do not attract workloads or provide exclusive node placement.
 
