@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/prefapp/tfm/compare/ovh-mks-v0.3.0...ovh-mks-v0.4.0) (2026-12-04)
+
+
+### Features
+
+* **ovh-mks:** allow per-pool anti_affinity override ([#1495](https://github.com/prefapp/tfm/issues/1495)) ([3723adb](https://github.com/prefapp/tfm/commit/3723adb8c8357ad57450ba7c99efa260612a5a88))
+
 ## [0.3.0](https://github.com/prefapp/tfm/compare/ovh-mks-v0.2.0...ovh-mks-v0.3.0) (2026-11-27)
 
 
