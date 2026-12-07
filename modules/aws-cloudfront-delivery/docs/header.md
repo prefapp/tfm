@@ -92,6 +92,20 @@ module "cloudfront" {
 Error responses apply to the whole distribution, not per behavior: a 404 or 403 returned by an extra origin (for example an API) is also replaced by the error page. With a private S3 origin, missing objects return 403, not 404.
 
 
+## Deleting the Module
+
+By default a destroy does not delete the content of the delivery bucket. If the bucket holds any object, or any old object version (versioning is on by default), the destroy removes everything else and then fails with `BucketNotEmpty`.
+
+Set `bucket_force_destroy = true` to let the destroy delete every object and version, and then the bucket. This loses the content for good. Terraform reads the value from the state, so apply it before you destroy: set the variable, run `terraform apply` (no AWS change), then run `terraform destroy`.
+
+```hcl
+module "cloudfront" {
+  # ...other options...
+  bucket_force_destroy = true
+}
+```
+
+
 ## Basic Usage
 
 ### Minimal usage

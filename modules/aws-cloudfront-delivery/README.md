@@ -88,6 +88,19 @@ module "cloudfront" {
 
 Error responses apply to the whole distribution, not per behavior: a 404 or 403 returned by an extra origin (for example an API) is also replaced by the error page. With a private S3 origin, missing objects return 403, not 404.
 
+## Deleting the Module
+
+By default a destroy does not delete the content of the delivery bucket. If the bucket holds any object, or any old object version (versioning is on by default), the destroy removes everything else and then fails with `BucketNotEmpty`.
+
+Set `bucket_force_destroy = true` to let the destroy delete every object and version, and then the bucket. This loses the content for good. Terraform reads the value from the state, so apply it before you destroy: set the variable, run `terraform apply` (no AWS change), then run `terraform destroy`.
+
+```hcl
+module "cloudfront" {
+  # ...other options...
+  bucket_force_destroy = true
+}
+```
+
 ## Basic Usage
 
 ### Minimal usage
@@ -195,6 +208,7 @@ Switching an existing deployment from a requested certificate to `acm_certificat
 | <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | (Optional) ARN of an existing ACM certificate to attach to the distribution. It must be in `us-east-1` and cover every entry of `cdn_aliases`. When set, the module does not request a certificate, even if `route53_zone_name` is set (alias records are still created in that zone). | `string` | `null` | no |
 | <a name="input_acm_manual_validation"></a> [acm\_manual\_validation](#input\_acm\_manual\_validation) | Request an ACM certificate for `cdn_aliases` without a Route 53 zone. The DNS validation CNAME records must be created by the caller in their DNS provider; `terraform apply` waits until the certificate is `ISSUED` (see `acm_validation_timeout`) before attaching it to the distribution. Requires `route53_zone_name` to be null. | `bool` | `false` | no |
 | <a name="input_acm_validation_timeout"></a> [acm\_validation\_timeout](#input\_acm\_validation\_timeout) | (Optional) Maximum time to wait for the requested ACM certificate to be validated, as a duration such as `45m` or `2h`. Defaults to the AWS provider timeout (75m) when null. Mostly useful with `acm_manual_validation`. | `string` | `null` | no |
+| <a name="input_bucket_force_destroy"></a> [bucket\_force\_destroy](#input\_bucket\_force\_destroy) | Whether a destroy deletes every object and object version in the delivery bucket so the bucket itself can be deleted. When false, destroying a bucket that holds content fails with `BucketNotEmpty`. The value is stored in the Terraform state, so apply it before the destroy. | `bool` | `false` | no |
 | <a name="input_bucket_versioning_enabled"></a> [bucket\_versioning\_enabled](#input\_bucket\_versioning\_enabled) | Whether to enable versioning on the S3 bucket used for CloudFront delivery. | `bool` | `true` | no |
 | <a name="input_cdn_aliases"></a> [cdn\_aliases](#input\_cdn\_aliases) | A list of CNAMEs (alternate domain names) to associate with the CloudFront distribution. | `list(string)` | `[]` | no |
 | <a name="input_cdn_comment"></a> [cdn\_comment](#input\_cdn\_comment) | A comment to describe the CloudFront distribution. | `string` | `"CloudFront Distribution for S3 Delivery"` | no |
