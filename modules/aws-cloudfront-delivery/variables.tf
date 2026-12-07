@@ -127,6 +127,13 @@ variable "bucket_versioning_enabled" {
   default     = true
 }
 
+variable "bucket_force_destroy" {
+  description = "Whether a destroy deletes every object and object version in the delivery bucket so the bucket itself can be deleted. When false, destroying a bucket that holds content fails with `BucketNotEmpty`. The value is stored in the Terraform state, so apply it before the destroy."
+  type        = bool
+  nullable    = false
+  default     = false
+}
+
 variable "gh_delivery_gh_role_enable" {
   description = "Whether to enable the GitHub Actions role for S3 delivery and CloudFront."
   type        = bool

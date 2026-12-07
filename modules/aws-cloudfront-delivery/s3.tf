@@ -66,7 +66,8 @@ module "s3-bucket-delivery" {
   source  = "terraform-aws-modules/s3-bucket/aws"
   version = "5.8.2"
 
-  bucket = "${var.name_prefix}-delivery"
+  bucket        = "${var.name_prefix}-delivery"
+  force_destroy = var.bucket_force_destroy
 
   # attach_policy = true # moved to data aws_iam_policy_document
   # policy        = data.aws_iam_policy_document.s3_policy.json # moved to data aws_iam_policy_document
