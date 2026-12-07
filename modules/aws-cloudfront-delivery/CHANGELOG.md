@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/prefapp/tfm/compare/aws-cloudfront-delivery-v1.0.1...aws-cloudfront-delivery-v1.1.0) (2026-12-07)
+
+
+### Features
+
+* **aws-cloudfront-delivery:** add bucket_force_destroy to delete a non-empty delivery bucket ([#1502](https://github.com/prefapp/tfm/issues/1502)) ([9f140ca](https://github.com/prefapp/tfm/commit/9f140cabc04d0a10249f626b9da9ac42030143dd))
+
 ## [1.0.1](https://github.com/prefapp/tfm/compare/aws-cloudfront-delivery-v1.0.0...aws-cloudfront-delivery-v1.0.1) (2026-10-13)
 
 
