@@ -184,7 +184,7 @@ resource "terraform_data" "admin_secret_deletion_guard" {
 
 check "deletion_protection_recommendation" {
   assert {
-    condition     = var.deletion_protection || var.plan == "discovery"
-    error_message = "OVHcloud deletion protection is disabled for a non-discovery MySQL plan."
+    condition     = var.deletion_protection || contains(["essential", "discovery"], var.plan)
+    error_message = "OVHcloud deletion protection is disabled for a multi-node MySQL plan."
   }
 }

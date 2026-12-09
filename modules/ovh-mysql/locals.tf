@@ -31,6 +31,7 @@ locals {
   ], [])
 
   node_count = {
+    essential  = 1
     discovery  = 1
     production = 2
     advanced   = 3
@@ -48,7 +49,7 @@ locals {
   ]
   mysql_plans = [
     for plan in data.ovh_cloud_project_database_capabilities.capabilities.plans : plan
-    if contains(["discovery", "production", "advanced"], plan.name)
+    if contains(keys(local.node_count), plan.name)
   ]
   mysql_flavors = [
     for flavor in data.ovh_cloud_project_database_capabilities.capabilities.flavors : flavor

@@ -79,12 +79,12 @@ variable "engine_version" {
 }
 
 variable "plan" {
-  description = "MySQL plan: discovery (1 node), production (2 nodes), or advanced (3 nodes)."
+  description = "MySQL plan: essential (1 node), discovery (1 node), production (2 nodes), or advanced (3 nodes)."
   type        = string
 
   validation {
-    condition     = contains(["discovery", "production", "advanced"], var.plan)
-    error_message = "plan must be discovery, production, or advanced."
+    condition     = contains(["essential", "discovery", "production", "advanced"], var.plan)
+    error_message = "plan must be essential, discovery, production, or advanced."
   }
 }
 
