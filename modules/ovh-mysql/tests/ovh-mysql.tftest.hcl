@@ -11,6 +11,7 @@ mock_provider "ovh" {
         ssl_modes       = ["REQUIRED"]
       }]
       plans = [
+        { name = "essential", description = "Essential", backup_retention = "2d" },
         { name = "discovery", description = "Discovery", backup_retention = "2d" },
         { name = "production", description = "Production", backup_retention = "14d" },
         { name = "advanced", description = "Advanced", backup_retention = "30d" },
@@ -19,6 +20,28 @@ mock_provider "ovh" {
       options = []
     }
   }
+}
+
+run "accept_essential_plan" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    project_id          = "project-id"
+    okms_id             = "kms-id"
+    name                = "test-mysql"
+    region              = "GRA"
+    engine_version      = "8.4"
+    plan                = "essential"
+    flavor              = "db1-4"
+    use_private_network = false
+    ip_restrictions     = [{ ip = "192.0.2.1/32", description = "Test client" }]
+  }
+
+  # The mocked provider returns no project, so only the project lookup fails: var.plan accepts "essential".
+  expect_failures = [data.ovh_cloud_project_database_capabilities.capabilities]
 }
 
 run "reject_invalid_plan" {
