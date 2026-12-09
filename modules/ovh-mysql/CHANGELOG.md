@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/prefapp/tfm/compare/ovh-mysql-v0.1.0...ovh-mysql-v0.2.0) (2026-12-09)
+
+
+### Features
+
+* **ovh-mysql:** add essential plan ([#1504](https://github.com/prefapp/tfm/issues/1504)) ([d0c891d](https://github.com/prefapp/tfm/commit/d0c891d71da8876f8d664a7ce399dd62057151ef))
+
 ## 0.1.0 (2026-11-19)
 
 
