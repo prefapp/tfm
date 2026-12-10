@@ -21,3 +21,6 @@ The numeric ID of the parent team, making this a child team. Null means a top-le
 
 **group member**:
 A `group_members` entry. Only `username` is used; the `teamId` field is kept for input compatibility and ignored.
+
+**member role**:
+Every group member is created with the `member` role. The role is not reconciled afterwards: GitHub reports organization owners as team `maintainer`, which would otherwise show as a perpetual diff.
