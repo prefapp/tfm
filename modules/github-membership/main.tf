@@ -13,5 +13,10 @@ resource "github_team_membership" "relationships" {
 
   team_id  = each.value.teamId   # numeric team ID (not slug)
   username = each.value.username
-  role     = each.value.role
+  # GitHub always reports organization owners as team maintainers. Declaring
+  # "member" for them produces a perpetual "maintainer" -> "member" diff.
+  role = (
+    try(var.config.user.role, null) == "admin" &&
+    lower(trimspace(each.value.username)) == lower(trimspace(try(var.config.user.username, "")))
+  ) ? "maintainer" : each.value.role
 }
