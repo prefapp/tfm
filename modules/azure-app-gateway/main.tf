@@ -92,6 +92,7 @@ resource "azurerm_application_gateway" "application_gateway" {
       interval                                  = lookup(probe.value, "interval", null)
       minimum_servers                           = lookup(probe.value, "minimum_servers", null)
       path                                      = lookup(probe.value, "path", null)
+      port                                      = lookup(probe.value, "port", null)
       pick_host_name_from_backend_http_settings = lookup(probe.value, "pick_host_name_from_backend_http_settings", null)
       protocol                                  = lookup(probe.value, "protocol", null)
       timeout                                   = lookup(probe.value, "timeout", null)
