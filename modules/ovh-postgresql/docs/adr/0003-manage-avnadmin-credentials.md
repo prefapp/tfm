@@ -1,0 +1,5 @@
+# Manage avnadmin Credentials
+
+The module declares `ovh_cloud_project_database_postgresql_user` with `name = "avnadmin"`, which OVHcloud maps to the cluster's pre-existing administrator and whose password the provider resets, and publishes the result as JSON (`host`, `port`, `username`, `password`) to an OKMS secret. This mirrors `ovh-mysql`. Without it, administrative SQL that application users cannot perform (changing database ownership, granting privileges, revoking `CONNECT`) required resetting the password out of band, leaving the credential in no managed secret store.
+
+The trade-off is that the administrator password now lives in Terraform state as well as OKMS, like every other credential here, and that adopting the module on an existing cluster resets the existing `avnadmin` password once, closing that account's connections. Management is unconditional rather than opt-in so that every cluster has the same, discoverable administrator secret; `avnadmin` is therefore reserved and `users` cannot declare it. Removing the Terraform resource does not delete or lock the account, and the OKMS secret is covered by the same destroy guards as the other secrets.
