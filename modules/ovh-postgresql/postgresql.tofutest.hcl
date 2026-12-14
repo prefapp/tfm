@@ -714,3 +714,13 @@ run "reject_disabling_deletion_protection_outside_discovery" {
   }
   expect_failures = [check.deletion_protection]
 }
+
+run "accept_disabling_deletion_protection_on_essential" {
+  command = plan
+  variables {
+    plan                = "essential"
+    flavor              = "db1-4"
+    disk_size           = 80
+    deletion_protection = false
+  }
+}

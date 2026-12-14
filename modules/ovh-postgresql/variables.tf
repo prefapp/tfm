@@ -177,7 +177,7 @@ variable "backup_regions" {
 }
 
 variable "deletion_protection" {
-  description = "Protect the database service from deletion. Disable only for discovery environments."
+  description = "Protect the database service from deletion. Disable only for discovery or essential environments."
   type        = bool
   default     = true
 }
