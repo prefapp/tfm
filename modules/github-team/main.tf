@@ -15,4 +15,11 @@ resource "github_team_membership" "members" {
   team_id  = github_team.this.id
   username = trimspace(each.value.username)
   role     = "member"
+
+  # GitHub always reports organization owners as team maintainers, so the role
+  # never converges to "member" for them and every plan shows a perpetual
+  # "maintainer" -> "member" diff. The role is only set on creation.
+  lifecycle {
+    ignore_changes = [role]
+  }
 }

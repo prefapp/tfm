@@ -15,6 +15,7 @@ The organization-level membership, whose `role` is `member` or `admin`. Optional
 **relationship**:
 A team membership for a username, whose `role` is `member` or `maintainer`. Note the two role vocabularies are different: org roles and team roles do not share values.
 _Avoid_: team role (ambiguous — say which)
+When the `user` is an org `admin`, their own relationships are forced to `maintainer`: GitHub always reports organization owners as team maintainers, so any other value never converges.
 
 **teamId**:
 Teams are referenced by numeric ID, not slug, so renaming a team does not move the membership.
