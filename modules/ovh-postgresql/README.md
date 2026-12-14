@@ -137,7 +137,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_admin_password_reset"></a> [admin\_password\_reset](#input\_admin\_password\_reset) | Reset trigger for the OVHcloud avnadmin password. Defaults to an initial reset; change this value to rotate the password and publish a new OKMS secret version. | `string` | `"initial"` | no |
-| <a name="input_admin_secret_path"></a> [admin\_secret\_path](#input\_admin\_secret\_path) | Optional OKMS path for the JSON document containing the avnadmin connection details and password. Defaults to postgresql/<name>/avnadmin. | `string` | `null` | no |
+| <a name="input_admin_secret_path"></a> [admin\_secret\_path](#input\_admin\_secret\_path) | Optional OKMS path for the JSON document containing the avnadmin username and password. Defaults to postgresql/<name>/avnadmin. | `string` | `null` | no |
 | <a name="input_advanced_configuration"></a> [advanced\_configuration](#input\_advanced\_configuration) | PostgreSQL advanced configuration key/value pairs supported by OVHcloud. | `map(string)` | `{}` | no |
 | <a name="input_allow_public_access"></a> [allow\_public\_access](#input\_allow\_public\_access) | Explicit opt-in required before allowing 0.0.0.0/0 or ::/0 in ip\_restrictions. | `bool` | `false` | no |
 | <a name="input_backup_regions"></a> [backup\_regions](#input\_backup\_regions) | Optional backup regions; when empty, OVHcloud's default is left unchanged. When set, one or two regions are allowed and one must be the database region. | `list(string)` | `[]` | no |

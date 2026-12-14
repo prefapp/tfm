@@ -260,7 +260,7 @@ variable "okms_id" {
 }
 
 variable "admin_secret_path" {
-  description = "Optional OKMS path for the JSON document containing the avnadmin connection details and password. Defaults to postgresql/<name>/avnadmin."
+  description = "Optional OKMS path for the JSON document containing the avnadmin username and password. Defaults to postgresql/<name>/avnadmin."
   type        = string
   default     = null
 
