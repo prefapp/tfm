@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/prefapp/tfm/compare/ovh-postgresql-v0.3.0...ovh-postgresql-v0.4.0) (2026-12-14)
+
+
+### Features
+
+* **ovh-postgresql:** add essential, business and enterprise plans and PostgreSQL 19 to the offer catalogue ([#1515](https://github.com/prefapp/tfm/issues/1515)) ([6f7ad05](https://github.com/prefapp/tfm/commit/6f7ad05d4ac64f8d4a3fceb665e3fe96be0bfa50))
+
 ## [0.3.0](https://github.com/prefapp/tfm/compare/ovh-postgresql-v0.2.0...ovh-postgresql-v0.3.0) (2026-12-14)
 
 
