@@ -60,6 +60,7 @@ locals {
     }
   ]
 
+  admin_secret_path = coalesce(var.admin_secret_path, "${var.name}/avnadmin")
   user_secret_paths = {
     for key, user in var.users : key => coalesce(user.secret_path, "${var.name}/${user.name}")
   }

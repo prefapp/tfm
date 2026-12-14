@@ -189,6 +189,7 @@ run "accept_users_pools_and_secrets" {
   }
   assert {
     condition = toset(keys(terraform_data.deletion_guard)) == toset([
+      "admin-secret",
       "database/app",
       "user/app",
       "user-secret/app",
@@ -197,6 +198,85 @@ run "accept_users_pools_and_secrets" {
     ]) && terraform_data.deletion_guard_barrier.input
     error_message = "Every managed child and OKMS secret should have a deletion guard, and the full-destroy barrier should retain protection."
   }
+}
+
+run "manage_admin_account_and_secret" {
+  command = plan
+  assert {
+    condition = (
+      ovh_cloud_project_database_postgresql_user.admin.name == "avnadmin" &&
+      ovh_cloud_project_database_postgresql_user.admin.password_reset == "initial" &&
+      ovh_okms_secret.admin.path == "test/avnadmin" &&
+      output.admin_username == "avnadmin" &&
+      output.admin_secret_path == "test/avnadmin"
+    )
+    error_message = "The module should map avnadmin, reset its password once and publish it at <name>/avnadmin."
+  }
+  assert {
+    condition = (
+      ovh_okms_secret.admin.metadata.custom_metadata.type == "postgresql-admin" &&
+      ovh_okms_secret.admin.metadata.custom_metadata.username == "avnadmin" &&
+      ovh_okms_secret.admin.metadata.custom_metadata.service == "test"
+    )
+    error_message = "The administrator secret metadata should identify the service and account."
+  }
+  assert {
+    condition = (
+      terraform_data.deletion_guard["admin-secret"].triggers_replace == "test/avnadmin" &&
+      terraform_data.secret_okms_deletion_guard["admin-secret"].triggers_replace == jsonencode({ okms_id = var.okms_id, path = "test/avnadmin" })
+    )
+    error_message = "The administrator secret should have path and OKMS deletion guards."
+  }
+}
+
+run "customise_admin_secret_path_and_rotation" {
+  command = plan
+  variables {
+    admin_secret_path    = "custom/admin"
+    admin_password_reset = "rotation-2"
+  }
+  assert {
+    condition = (
+      ovh_okms_secret.admin.path == "custom/admin" &&
+      ovh_cloud_project_database_postgresql_user.admin.password_reset == "rotation-2"
+    )
+    error_message = "admin_secret_path and admin_password_reset should reach the secret and the user."
+  }
+}
+
+run "reject_missing_admin_password" {
+  command = plan
+  override_resource {
+    target = ovh_cloud_project_database_postgresql_user.admin
+    values = { id = "admin-id", password = "" }
+  }
+  expect_failures = [ovh_okms_secret.admin]
+}
+
+run "reject_empty_admin_secret_path" {
+  command = plan
+  variables {
+    admin_secret_path = " "
+  }
+  expect_failures = [var.admin_secret_path]
+}
+
+run "reject_user_named_avnadmin" {
+  command = plan
+  variables {
+    databases = { app = "app" }
+    users     = { app = { name = "avnadmin", database = "app" } }
+  }
+  expect_failures = [var.users]
+}
+
+run "reject_user_secret_path_colliding_with_admin" {
+  command = plan
+  variables {
+    databases = { app = "app" }
+    users     = { app = { name = "app", database = "app", secret_path = "test/avnadmin" } }
+  }
+  expect_failures = [ovh_cloud_project_database.postgresql]
 }
 
 run "exercise_deletion_guards_on_allowed_destroy" {
