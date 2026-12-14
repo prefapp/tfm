@@ -1,6 +1,42 @@
 output "repository_id" {
-  description = "ID of the created GitHub repository"
+  description = "Terraform resource ID of the repository; equals repository_name. Use repository_database_id for the numeric ID."
   value       = github_repository.this.id
+}
+
+output "repository_database_id" {
+  description = "Numeric GitHub ID of the repository (repo_id). Used in the immutable OIDC subject claim."
+  value       = github_repository.this.repo_id
+}
+
+output "repository_node_id" {
+  description = "GraphQL global node ID of the repository. Do not use it to build the OIDC sub claim."
+  value       = github_repository.this.node_id
+}
+
+output "org_name" {
+  description = "Login of the organization (or user) that owns the repository, taken from the first segment of repository_full_name."
+  value       = local.owner_name
+}
+
+output "org_id" {
+  description = "Numeric GitHub ID of the owner organization. Used in the immutable OIDC subject claim. Null when config.lookup_organization is false."
+  value       = var.config.lookup_organization ? data.github_organization.this[0].id : null
+}
+
+output "org_node_id" {
+  description = "GraphQL global node ID of the owner organization. Null when config.lookup_organization is false."
+  value       = var.config.lookup_organization ? data.github_organization.this[0].node_id : null
+}
+
+output "oidc_subject_claim_prefix" {
+  description = "Immutable OIDC subject claim prefix: repo:<org_name>@<org_id>/<repo_name>@<repo_id>. Append the ref segment (for example ':ref:refs/heads/main' or ':*') when building a trust policy. Null when the organization is not resolved."
+  value = var.config.lookup_organization ? format(
+    "repo:%s@%s/%s@%s",
+    local.owner_name,
+    data.github_organization.this[0].id,
+    github_repository.this.name,
+    github_repository.this.repo_id,
+  ) : null
 }
 
 output "repository_name" {
