@@ -21,7 +21,7 @@ variable "project_name" {
 }
 
 variable "name" {
-  description = "Database service description and prefix for generated OKMS secret paths."
+  description = "Database service description and, under the postgresql/ prefix, the base of generated OKMS secret paths."
   type        = string
 
   validation {
@@ -208,11 +208,12 @@ variable "users" {
     condition = alltrue([
       for user in values(var.users) :
       length(trimspace(user.name)) > 0 &&
+      user.name != "avnadmin" &&
       length(trimspace(user.database)) > 0 &&
       (user.secret_path == null ? true : length(trimspace(user.secret_path)) > 0) &&
       alltrue([for role in user.roles : contains(["replication"], role)])
     ]) && length([for user in values(var.users) : user.name]) == length(distinct([for user in values(var.users) : user.name]))
-    error_message = "Users need unique non-empty names and database references; supported explicit role is replication."
+    error_message = "Users need unique non-empty names (avnadmin is reserved for the administrator managed by this module) and database references; supported explicit role is replication."
   }
 }
 
@@ -256,6 +257,24 @@ variable "required_extensions" {
 variable "okms_id" {
   description = "ID of the existing OVHcloud KMS (OKMS) where database credentials are stored."
   type        = string
+}
+
+variable "admin_secret_path" {
+  description = "Optional OKMS path for the JSON document containing the avnadmin username and password. Defaults to postgresql/<name>/avnadmin."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.admin_secret_path == null ? true : length(trimspace(var.admin_secret_path)) > 0
+    error_message = "admin_secret_path must not be empty when set."
+  }
+}
+
+variable "admin_password_reset" {
+  description = "Reset trigger for the OVHcloud avnadmin password. Defaults to an initial reset; change this value to rotate the password and publish a new OKMS secret version."
+  type        = string
+  default     = "initial"
+  nullable    = false
 }
 
 variable "secret_custom_metadata" {

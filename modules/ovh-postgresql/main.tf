@@ -51,8 +51,8 @@ resource "ovh_cloud_project_database" "postgresql" {
     }
 
     precondition {
-      condition     = length(distinct(concat(values(local.user_secret_paths), values(local.pool_secret_paths)))) == length(var.users) + length(var.connection_pools)
-      error_message = "Every direct and pool OKMS secret path must be unique."
+      condition     = length(distinct(concat([local.admin_secret_path], values(local.user_secret_paths), values(local.pool_secret_paths)))) == 1 + length(var.users) + length(var.connection_pools)
+      error_message = "Every administrator, direct and pool OKMS secret path must be unique."
     }
 
     precondition {
@@ -87,6 +87,45 @@ resource "ovh_cloud_project_database_database" "database" {
   engine       = "postgresql"
   cluster_id   = ovh_cloud_project_database.postgresql.id
   name         = each.value
+}
+
+# OVHcloud maps the name "avnadmin" to the cluster's pre-existing administrator
+# instead of creating a user, and resets its password.
+resource "ovh_cloud_project_database_postgresql_user" "admin" {
+  service_name   = ovh_cloud_project_database.postgresql.service_name
+  cluster_id     = ovh_cloud_project_database.postgresql.id
+  name           = "avnadmin"
+  password_reset = var.admin_password_reset
+}
+
+resource "ovh_okms_secret" "admin" {
+  okms_id = data.ovh_okms_resource.kms.id
+  path    = local.admin_secret_path
+
+  metadata = {
+    max_versions             = 10
+    deactivate_version_after = "0s"
+    custom_metadata = merge(var.secret_custom_metadata, {
+      managed_by = "ovh-postgresql"
+      username   = ovh_cloud_project_database_postgresql_user.admin.name
+      service    = var.name
+      type       = "postgresql-admin"
+    })
+  }
+
+  lifecycle {
+    precondition {
+      condition     = try(length(trimspace(ovh_cloud_project_database_postgresql_user.admin.password)) > 0, false)
+      error_message = "OVHcloud did not return a password for avnadmin. Set or change admin_password_reset to generate credentials before storing the OKMS secret."
+    }
+  }
+
+  version = {
+    data = jsonencode({
+      username = ovh_cloud_project_database_postgresql_user.admin.name
+      password = ovh_cloud_project_database_postgresql_user.admin.password
+    })
+  }
 }
 
 resource "ovh_cloud_project_database_postgresql_user" "user" {
@@ -205,6 +244,7 @@ resource "terraform_data" "deletion_guard" {
   for_each = merge(
     { for key, database in ovh_cloud_project_database_database.database : "database/${key}" => database.id },
     { for key, user in ovh_cloud_project_database_postgresql_user.user : "user/${key}" => user.id },
+    { "admin-secret" = ovh_okms_secret.admin.path },
     { for key, secret in ovh_okms_secret.user : "user-secret/${key}" => secret.path },
     { for key, pool in ovh_cloud_project_database_postgresql_connection_pool.pool : "pool/${key}" => pool.id },
     { for key, secret in ovh_okms_secret.pool : "pool-secret/${key}" => secret.path }
@@ -224,6 +264,7 @@ resource "terraform_data" "deletion_guard" {
 
 resource "terraform_data" "secret_okms_deletion_guard" {
   for_each = merge(
+    { "admin-secret" = jsonencode({ okms_id = var.okms_id, path = ovh_okms_secret.admin.path }) },
     { for key, secret in ovh_okms_secret.user : "user-secret/${key}" => jsonencode({ okms_id = var.okms_id, path = secret.path }) },
     { for key, secret in ovh_okms_secret.pool : "pool-secret/${key}" => jsonencode({ okms_id = var.okms_id, path = secret.path }) }
   )

@@ -104,6 +104,15 @@ run "reject_invalid_user_role" {
   expect_failures = [var.users]
 }
 
+run "reject_user_named_avnadmin" {
+  command = plan
+  variables {
+    databases = { app = "app" }
+    users     = { app = { name = "avnadmin", database = "app" } }
+  }
+  expect_failures = [var.users]
+}
+
 run "reject_invalid_pool_mode" {
   command = plan
   variables {
