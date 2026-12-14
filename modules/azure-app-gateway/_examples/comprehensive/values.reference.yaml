@@ -226,6 +226,8 @@ values:
                   - "example.com"
             probe:
               host: "10.0.0.2"
+              path: "/healthz"
+              port: 8081          # optional; defaults to the backend HTTP settings port
             request_routing_rules:
               http-redirection:
                 priority: 10
