@@ -78,7 +78,7 @@ variable "engine_version" {
 }
 
 variable "plan" {
-  description = "OVHcloud database plan. discovery has one node, production two, and advanced three."
+  description = "OVHcloud database plan. discovery and essential have one node, production and business two, and advanced and enterprise three. The db1-* flavors belong to essential, business and enterprise; the b3-* flavors to discovery, production and advanced."
   type        = string
 
   validation {
@@ -177,7 +177,7 @@ variable "backup_regions" {
 }
 
 variable "deletion_protection" {
-  description = "Protect the database service from deletion. Disable only for discovery environments."
+  description = "Protect the database service from deletion. Disable only for discovery or essential environments."
   type        = bool
   default     = true
 }

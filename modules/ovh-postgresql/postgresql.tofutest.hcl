@@ -444,7 +444,7 @@ run "reject_invalid_plan" {
 run "reject_unlisted_engine_version" {
   command = plan
   variables {
-    engine_version = "19"
+    engine_version = "20"
   }
   expect_failures = [var.engine_version]
 }
@@ -455,6 +455,50 @@ run "reject_unlisted_region" {
     region = "UNKNOWN"
   }
   expect_failures = [var.region]
+}
+
+run "accept_essential_plan_with_db1_flavor" {
+  command = plan
+  variables {
+    plan      = "essential"
+    flavor    = "db1-4"
+    disk_size = 80
+  }
+  assert {
+    condition     = local.valid_offer && local.node_count == 1
+    error_message = "essential with db1-4 and 80 GB should be accepted as a one-node offer."
+  }
+}
+
+run "accept_postgresql_19" {
+  command = plan
+  variables {
+    engine_version      = "19"
+    required_extensions = ["pgvector"]
+  }
+  assert {
+    condition     = local.valid_offer
+    error_message = "PostgreSQL 19 is in the maintained catalogue and should be accepted."
+  }
+}
+
+run "reject_db1_flavor_on_discovery_plan" {
+  command = plan
+  variables {
+    plan   = "discovery"
+    flavor = "db1-4"
+  }
+  expect_failures = [var.flavor]
+}
+
+run "reject_essential_disk_above_maximum" {
+  command = plan
+  variables {
+    plan      = "essential"
+    flavor    = "db1-4"
+    disk_size = 250
+  }
+  expect_failures = [ovh_cloud_project_database.postgresql]
 }
 
 run "reject_unlisted_flavor" {
@@ -669,4 +713,14 @@ run "reject_disabling_deletion_protection_outside_discovery" {
     deletion_protection = false
   }
   expect_failures = [check.deletion_protection]
+}
+
+run "accept_disabling_deletion_protection_on_essential" {
+  command = plan
+  variables {
+    plan                = "essential"
+    flavor              = "db1-4"
+    disk_size           = 80
+    deletion_protection = false
+  }
 }

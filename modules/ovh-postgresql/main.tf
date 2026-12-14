@@ -235,8 +235,8 @@ data "ovh_okms_resource" "kms" {
 
 check "deletion_protection" {
   assert {
-    condition     = var.deletion_protection || var.plan == "discovery"
-    error_message = "Disabling deletion_protection outside the discovery plan risks deleting database data."
+    condition     = var.deletion_protection || contains(["discovery", "essential"], var.plan)
+    error_message = "Disabling deletion_protection outside the discovery and essential plans risks deleting database data."
   }
 }
 
