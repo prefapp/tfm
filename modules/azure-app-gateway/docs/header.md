@@ -82,6 +82,21 @@ web_application_firewall_policy:
 For advanced exclusion targeting (`excluded_rule_set` and `rule_group`), see the provider docs:
 <https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/web_application_firewall_policy#exclusion-1>
 
+## Probe port
+
+By default a health probe uses the port from its backend HTTP settings. Set `port` inside a block's `probe` to probe a different port, for example a dedicated health endpoint that is not served on the data-plane port. Omit the key (or set it to `null`) to keep the default behaviour.
+
+```yaml
+probe:
+  host: "backend.example.com"
+  path: "/healthz"
+  port: 8081
+  matches:
+    - status_code: ["200"]
+```
+
+> **Note:** `port` is only valid for the `Basic`, `Standard_v2` and `WAF_v2` SKUs (see the `azurerm_application_gateway` provider docs).
+
 ## File structure
 
 ```

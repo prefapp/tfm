@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2](https://github.com/prefapp/tfm/compare/azure-app-gateway-v0.10.1...azure-app-gateway-v0.10.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **azure-app-gateway:** Add port to dynamic probe block ([#1507](https://github.com/prefapp/tfm/issues/1507)) ([b95bb41](https://github.com/prefapp/tfm/commit/b95bb416d8b7831842ff59522b2ae769d9c071ed))
+
 ## [0.10.1](https://github.com/prefapp/tfm/compare/azure-app-gateway-v0.10.0...azure-app-gateway-v0.10.1) (2026-08-20)
 
 
