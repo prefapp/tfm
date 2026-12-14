@@ -11,7 +11,7 @@ The module validates PostgreSQL versions and regions against separate allowlists
 ## Key Features
 
 - **Private by default**: discovers one existing private network and subnet; defaults IP restrictions to the subnet CIDR.
-- **Plan-sized clusters**: generates one node for `discovery`, two for `production`, and three for `advanced`.
+- **Plan-sized clusters**: generates one node for `discovery` and `essential`, two for `production` and `business`, and three for `advanced` and `enterprise`.
 - **Maintained option catalogue**: checks version, region, plan, flavor and disk size against separate allowlists and plan-specific limits; it does not validate combinations or live availability.
 - **Disk range and increment**: enforces the catalogue minimum, maximum and storage increment for the selected plan and flavor before apply.
 - **Database identities**: provisions databases, users with the supported `replication` role, and managed PgBouncer pools.

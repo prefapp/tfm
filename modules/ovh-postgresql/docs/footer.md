@@ -6,7 +6,7 @@ This module does not run SQL. Apply required extensions separately in each targe
 CREATE EXTENSION IF NOT EXISTS vector;
 ```
 
-The provider has no managed PostgreSQL extension resource and OVHcloud's capabilities data source does not return extensions. The module therefore checks extension names against the [OVHcloud extension catalogue](https://docs.ovhcloud.com/en/guides/public-cloud/databases/postgresql-extensions.md) and enforces its explicit constraints for TimescaleDB and pgvectorscale. The catalogue lists TimescaleDB and says **"Not yet available on PG18"**. It does not publish a TimescaleDB compatibility matrix by plan or region, nor specify a TimescaleDB extension version or edition. OVHcloud's [general PostgreSQL capabilities](https://docs.ovhcloud.com/en/guides/public-cloud/databases/postgresql-capabilities.md) say the database service is available in all Public Cloud 1-AZ and 3-AZ regions and describe the Discovery, Production and Advanced plans, but do not establish TimescaleDB availability for every plan/region combination. Accordingly, the module rejects TimescaleDB on PostgreSQL 18 only; passing that check is not confirmation that the extension is available for a particular offer. Confirm the intended combination with OVHcloud before deployment. The same catalogue documents pgvectorscale for PostgreSQL 16 and 17. For pgvector, the module catalogue label is `pgvector`, while its SQL extension name is `vector`. `CREATE EXTENSION` permissions and required activation order are the caller's responsibility.
+The provider has no managed PostgreSQL extension resource and OVHcloud's capabilities data source does not return extensions. The module therefore checks extension names against the [OVHcloud extension catalogue](https://docs.ovhcloud.com/en/guides/public-cloud/databases/postgresql-extensions.md) and enforces its explicit constraints for TimescaleDB and pgvectorscale. The catalogue lists TimescaleDB and says **"Not yet available on PG18"**. It does not publish a TimescaleDB compatibility matrix by plan or region, nor specify a TimescaleDB extension version or edition. OVHcloud's [general PostgreSQL capabilities](https://docs.ovhcloud.com/en/guides/public-cloud/databases/postgresql-capabilities.md) say the database service is available in all Public Cloud 1-AZ and 3-AZ regions and describe the Discovery, Essential, Production, Business, Advanced and Enterprise plans, but do not establish TimescaleDB availability for every plan/region combination. Accordingly, the module rejects TimescaleDB on PostgreSQL 18 only; passing that check is not confirmation that the extension is available for a particular offer. Confirm the intended combination with OVHcloud before deployment. The same catalogue documents pgvectorscale for PostgreSQL 16 and 17. For pgvector, the module catalogue label is `pgvector`, while its SQL extension name is `vector`. `CREATE EXTENSION` permissions and required activation order are the caller's responsibility.
 
 ## Secrets and External Secrets Operator
 
@@ -26,6 +26,8 @@ New PostgreSQL users have no privileges on database objects by default. Manage r
 
 `data/postgresql-offers.json` contains a maintained snapshot derived from stable PostgreSQL private-network offers captured from one Public Cloud project on the recorded date. The module uses it as separate allowlists for engine versions and regions, plus plan-specific flavor and disk minimum, maximum and increment values. It does not record or validate whether a particular version, plan, region and flavor combination is offered together, nor whether an offer is currently available to the caller's project. The module consumer is responsible for choosing a valid combination; OVHcloud remains authoritative and may reject it during apply. Refresh the snapshot from a new availability query and review the diff when offers change.
 
+The `db1-*` flavors (plans `essential`, `business` and `enterprise`) were offered in only 7 of the 12 catalogued regions (`BHS`, `DE`, `GRA`, `SBG`, `SGP`, `UK`, `WAW`) when the snapshot was taken, while the `b3-*` flavors were offered in all 12; the catalogue does not validate this, so check the region before choosing a `db1-*` flavor. Disk limits and node counts were identical across all regions and versions.
+
 The catalogue represents private networking because the module always attaches to an existing private network and subnet. Database node count is derived from the selected plan. The network name and subnet CIDR are resolved from the caller's project and are not part of OVHcloud's offer catalogue.
 
 ## Backup, SLA and Pool Guidance
@@ -35,8 +37,11 @@ OVHcloud automatically backs up databases and supports point-in-time recovery wi
 | Plan | Nodes | Backup retention |
 |---|---:|---:|
 | `discovery` | 1 | 2 days |
+| `essential` | 1 | 2 days |
 | `production` | 2 | 14 days |
+| `business` | 2 | 14 days |
 | `advanced` | 3 | 30 days |
+| `enterprise` | 3 | 30 days |
 
 SLA availability and current offer terms depend on the plan and region and can change. OVHcloud's public capabilities page does not specify a numeric SLA for each plan; confirm the applicable SLA in the service contract. Review the [PostgreSQL capabilities](https://docs.ovhcloud.com/en/guides/public-cloud/databases/postgresql-capabilities/) and [automated backup](https://docs.ovhcloud.com/en/guides/public-cloud/databases/backups/) documentation for the selected region and plan.
 

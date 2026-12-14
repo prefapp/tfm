@@ -4,12 +4,12 @@
     "versions": "ovhcloud cloud managed-database engine list"
   },
   "scope": "project-scoped snapshot; not universal",
-  "retrieved_on": "2026-11-12",
+  "retrieved_on": "2026-12-14",
   "engine": "postgresql",
   "lifecycle": "STABLE",
   "network": "private",
   "default_version": "18",
-  "versions": ["15", "16", "17", "18"],
+  "versions": ["15", "16", "17", "18", "19"],
   "regions": [
     "AP-SOUTH-MUM",
     "BHS",
@@ -34,6 +34,15 @@
         "b3-32": {"disk_min": 640, "disk_max": 3200, "disk_step": 10}
       }
     },
+    "essential": {
+      "nodes": 1,
+      "flavors": {
+        "db1-4": {"disk_min": 80, "disk_max": 240, "disk_step": 10},
+        "db1-7": {"disk_min": 160, "disk_max": 480, "disk_step": 10},
+        "db1-15": {"disk_min": 320, "disk_max": 960, "disk_step": 10},
+        "db1-30": {"disk_min": 640, "disk_max": 1920, "disk_step": 10}
+      }
+    },
     "production": {
       "nodes": 2,
       "flavors": {
@@ -45,6 +54,17 @@
         "b3-256": {"disk_min": 5120, "disk_max": 25600, "disk_step": 10}
       }
     },
+    "business": {
+      "nodes": 2,
+      "flavors": {
+        "db1-4": {"disk_min": 80, "disk_max": 240, "disk_step": 10},
+        "db1-7": {"disk_min": 160, "disk_max": 480, "disk_step": 10},
+        "db1-15": {"disk_min": 320, "disk_max": 960, "disk_step": 10},
+        "db1-30": {"disk_min": 640, "disk_max": 1920, "disk_step": 10},
+        "db1-60": {"disk_min": 1280, "disk_max": 3840, "disk_step": 10},
+        "db1-120": {"disk_min": 2560, "disk_max": 7680, "disk_step": 10}
+      }
+    },
     "advanced": {
       "nodes": 3,
       "flavors": {
@@ -54,6 +74,17 @@
         "b3-64": {"disk_min": 1280, "disk_max": 6400, "disk_step": 10},
         "b3-128": {"disk_min": 2560, "disk_max": 12800, "disk_step": 10},
         "b3-256": {"disk_min": 5120, "disk_max": 25600, "disk_step": 10}
+      }
+    },
+    "enterprise": {
+      "nodes": 3,
+      "flavors": {
+        "db1-4": {"disk_min": 80, "disk_max": 240, "disk_step": 10},
+        "db1-7": {"disk_min": 160, "disk_max": 480, "disk_step": 10},
+        "db1-15": {"disk_min": 320, "disk_max": 960, "disk_step": 10},
+        "db1-30": {"disk_min": 640, "disk_max": 1920, "disk_step": 10},
+        "db1-60": {"disk_min": 1280, "disk_max": 3840, "disk_step": 10},
+        "db1-120": {"disk_min": 2560, "disk_max": 7680, "disk_step": 10}
       }
     }
   }
