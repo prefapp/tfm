@@ -21,7 +21,7 @@ variable "project_name" {
 }
 
 variable "name" {
-  description = "Database service description and prefix for generated OKMS secret paths."
+  description = "Database service description and, under the postgresql/ prefix, the base of generated OKMS secret paths."
   type        = string
 
   validation {
@@ -260,7 +260,7 @@ variable "okms_id" {
 }
 
 variable "admin_secret_path" {
-  description = "Optional OKMS path for the JSON document containing the avnadmin connection details and password. Defaults to <name>/avnadmin."
+  description = "Optional OKMS path for the JSON document containing the avnadmin connection details and password. Defaults to postgresql/<name>/avnadmin."
   type        = string
   default     = null
 

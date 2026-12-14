@@ -60,12 +60,12 @@ locals {
     }
   ]
 
-  admin_secret_path = coalesce(var.admin_secret_path, "${var.name}/avnadmin")
+  admin_secret_path = coalesce(var.admin_secret_path, "postgresql/${var.name}/avnadmin")
   user_secret_paths = {
-    for key, user in var.users : key => coalesce(user.secret_path, "${var.name}/${user.name}")
+    for key, user in var.users : key => coalesce(user.secret_path, "postgresql/${var.name}/${user.name}")
   }
   pool_secret_paths = {
-    for key, pool in var.connection_pools : key => coalesce(pool.secret_path, "${var.name}/pools/${pool.name}")
+    for key, pool in var.connection_pools : key => coalesce(pool.secret_path, "postgresql/${var.name}/pools/${pool.name}")
   }
 
   supported_extensions = toset([

@@ -160,7 +160,7 @@ run "accept_users_pools_and_secrets" {
     }
   }
   assert {
-    condition     = ovh_okms_secret.user["app"].path == "test/app" && ovh_okms_secret.pool["app"].path == "test/pools/app"
+    condition     = ovh_okms_secret.user["app"].path == "postgresql/test/app" && ovh_okms_secret.pool["app"].path == "postgresql/test/pools/app"
     error_message = "Direct and pool secrets should be planned under their default paths."
   }
   assert {
@@ -172,10 +172,10 @@ run "accept_users_pools_and_secrets" {
   }
   assert {
     condition = (
-      terraform_data.deletion_guard["user-secret/app"].triggers_replace == "test/app" &&
-      terraform_data.deletion_guard["pool-secret/app"].triggers_replace == "test/pools/app" &&
-      terraform_data.secret_okms_deletion_guard["user-secret/app"].triggers_replace == jsonencode({ okms_id = var.okms_id, path = "test/app" }) &&
-      terraform_data.secret_okms_deletion_guard["pool-secret/app"].triggers_replace == jsonencode({ okms_id = var.okms_id, path = "test/pools/app" })
+      terraform_data.deletion_guard["user-secret/app"].triggers_replace == "postgresql/test/app" &&
+      terraform_data.deletion_guard["pool-secret/app"].triggers_replace == "postgresql/test/pools/app" &&
+      terraform_data.secret_okms_deletion_guard["user-secret/app"].triggers_replace == jsonencode({ okms_id = var.okms_id, path = "postgresql/test/app" }) &&
+      terraform_data.secret_okms_deletion_guard["pool-secret/app"].triggers_replace == jsonencode({ okms_id = var.okms_id, path = "postgresql/test/pools/app" })
     )
     error_message = "Secret deletion guards should track both the OKMS ID and secret path."
   }
@@ -206,11 +206,11 @@ run "manage_admin_account_and_secret" {
     condition = (
       ovh_cloud_project_database_postgresql_user.admin.name == "avnadmin" &&
       ovh_cloud_project_database_postgresql_user.admin.password_reset == "initial" &&
-      ovh_okms_secret.admin.path == "test/avnadmin" &&
+      ovh_okms_secret.admin.path == "postgresql/test/avnadmin" &&
       output.admin_username == "avnadmin" &&
-      output.admin_secret_path == "test/avnadmin"
+      output.admin_secret_path == "postgresql/test/avnadmin"
     )
-    error_message = "The module should map avnadmin, reset its password once and publish it at <name>/avnadmin."
+    error_message = "The module should map avnadmin, reset its password once and publish it at postgresql/<name>/avnadmin, like ovh-mysql."
   }
   assert {
     condition = (
@@ -222,8 +222,8 @@ run "manage_admin_account_and_secret" {
   }
   assert {
     condition = (
-      terraform_data.deletion_guard["admin-secret"].triggers_replace == "test/avnadmin" &&
-      terraform_data.secret_okms_deletion_guard["admin-secret"].triggers_replace == jsonencode({ okms_id = var.okms_id, path = "test/avnadmin" })
+      terraform_data.deletion_guard["admin-secret"].triggers_replace == "postgresql/test/avnadmin" &&
+      terraform_data.secret_okms_deletion_guard["admin-secret"].triggers_replace == jsonencode({ okms_id = var.okms_id, path = "postgresql/test/avnadmin" })
     )
     error_message = "The administrator secret should have path and OKMS deletion guards."
   }
@@ -274,7 +274,7 @@ run "reject_user_secret_path_colliding_with_admin" {
   command = plan
   variables {
     databases = { app = "app" }
-    users     = { app = { name = "app", database = "app", secret_path = "test/avnadmin" } }
+    users     = { app = { name = "app", database = "app", secret_path = "postgresql/test/avnadmin" } }
   }
   expect_failures = [ovh_cloud_project_database.postgresql]
 }
