@@ -106,9 +106,10 @@ resource "ovh_okms_secret" "admin" {
     max_versions             = 10
     deactivate_version_after = "0s"
     custom_metadata = merge(var.secret_custom_metadata, {
-      username = ovh_cloud_project_database_postgresql_user.admin.name
-      service  = var.name
-      type     = "postgresql-admin"
+      managed_by = "ovh-postgresql"
+      username   = ovh_cloud_project_database_postgresql_user.admin.name
+      service    = var.name
+      type       = "postgresql-admin"
     })
   }
 

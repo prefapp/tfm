@@ -215,6 +215,7 @@ run "manage_admin_account_and_secret" {
   assert {
     condition = (
       ovh_okms_secret.admin.metadata.custom_metadata.type == "postgresql-admin" &&
+      ovh_okms_secret.admin.metadata.custom_metadata.managed_by == "ovh-postgresql" &&
       ovh_okms_secret.admin.metadata.custom_metadata.username == "avnadmin" &&
       ovh_okms_secret.admin.metadata.custom_metadata.service == "test"
     )
