@@ -121,8 +121,6 @@ resource "ovh_okms_secret" "admin" {
 
   version = {
     data = jsonencode({
-      host     = local.direct_endpoint.domain
-      port     = local.direct_endpoint.port
       username = ovh_cloud_project_database_postgresql_user.admin.name
       password = ovh_cloud_project_database_postgresql_user.admin.password
     })

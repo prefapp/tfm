@@ -28,7 +28,7 @@ An OKMS JSON secret containing the direct endpoint, database, username and gener
 OVHcloud's built-in administrator of the managed cluster. It can log in, create databases and roles and replicate, but is not a superuser. Declaring the name `avnadmin` maps this existing account instead of creating a user, and the provider resets its password. It is reserved: `users` cannot declare it, and applications must not use it.
 
 **administrator credential secret**:
-An OKMS JSON secret containing the direct endpoint, the `avnadmin` username and its generated password.
+An OKMS JSON secret containing only the `avnadmin` username and its generated password, like `ovh-mysql`.
 
 **pool connection secret**:
 An OKMS JSON secret containing the pool connection URI. The URI is sensitive and is never exposed as a module output.
