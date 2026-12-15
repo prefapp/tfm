@@ -12,6 +12,7 @@ The module is a composite module: one call, one Terraform state, the whole setup
 
 - **Every monitor type**: HTTP, KEYWORD, PING, PORT, HEARTBEAT, DNS, API (with JSON assertions) and UDP, including multi-region checks, slow response thresholds, SSL and domain expiry reminders, custom headers and bodies, tags and custom fields.
 - **References by key**: monitors, groups, alert contacts, integrations, maintenance windows, status pages and announcements reference each other by the keys of the input maps, and the plan fails early when a key does not exist.
+- **Defaults**: `monitor_defaults` and `psp_defaults` hold the values shared by most objects, so each monitor or status page only states what differs. The module itself defaults to HTTPS website checks: HTTP type, 5-minute interval, SSL checks and reminders, and following redirections.
 - **Notification policies**: each monitor assigns alert contacts and integrations with their own delay (`threshold`) and repeat interval (`recurrence`).
 - **Status pages**: public status pages with their monitors, custom domain, branding, password protection and pinned announcements.
 - **Progressive adoption**: most unset attributes keep their remote value, so existing objects can be imported and described progressively. The few attributes with provider defaults are documented below.
@@ -37,9 +38,7 @@ module "uptimerobot" {
   monitors = {
     website = {
       name                    = "Website"
-      type                    = "HTTP"
       url                     = "https://www.example.com"
-      interval                = 300
       assigned_alert_contacts = [{ alert_contact = "oncall" }]
     }
   }
@@ -99,14 +98,11 @@ alert_contacts:
     name: On-call
     type: email
     value: oncall@example.com
+monitor_defaults:
+  interval: 60
+  assigned_alert_contacts:
+    - alert_contact: oncall
 monitors:
-  website:
-    name: Website
-    type: HTTP
-    url: https://www.example.com
-    interval: 300
-    group: production
-    tags: [production, web]
-    assigned_alert_contacts:
-      - alert_contact: oncall
+  website: { name: Website, url: "https://www.example.com", group: production, tags: [production, web] }
+  api: { name: API, url: "https://api.example.com/health", group: production, interval: 30 }
 ```

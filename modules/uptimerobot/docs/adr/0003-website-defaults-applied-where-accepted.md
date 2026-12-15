@@ -1,0 +1,5 @@
+# 0003 — Website defaults, applied only where UptimeRobot accepts them
+
+The provider defaults `follow_redirections`, `check_ssl_errors` and `ssl_expiration_reminder` to `false`, so every monitor had to repeat the values almost every website check uses. The module defaults them to `true`, together with `type = "HTTP"` and `interval = 300`, and `monitor_defaults` lets a caller set its own shared values once.
+
+The provider rejects the SSL flags on anything but HTTP, KEYWORD and API monitors with an https:// URL, so a plain default would break PING, PORT or HEARTBEAT monitors. Defaults are therefore applied per attribute only where they are accepted, which a reader would not expect from a simple default: a PING monitor ends up with `check_ssl_errors` unset even though the default is `true`. The alternative, no module defaults and one value per monitor, kept the module closer to the provider but made every adopted account repeat the same five attributes on every monitor. `interval` stays at 300, the shortest interval of the Free plan, so that the defaults never need a paid plan.

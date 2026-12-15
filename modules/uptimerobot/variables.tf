@@ -258,6 +258,134 @@ variable "maintenance_windows" {
 }
 
 ################################################################################
+# Defaults
+################################################################################
+
+variable "monitor_defaults" {
+  description = <<-EOT
+    Values used by every monitor that does not set the attribute itself. A monitor value always wins, and
+    lists and objects (`assigned_alert_contacts`, `region_data`, `tags`...) are replaced, not merged: set
+    `assigned_alert_contacts = []` on a monitor to opt out of the default contacts.
+
+    The module defaults are the usual choice for website monitoring: `type = "HTTP"`, `interval = 300` (the
+    shortest interval of the Free plan), `follow_redirections = true`, `check_ssl_errors = true`,
+    `ssl_expiration_reminder = true` and `domain_expiration_reminder = false`. Defaults are only applied where
+    UptimeRobot accepts the attribute: `follow_redirections`, `http_method_type`, `auth_type` and
+    `success_http_response_codes` on HTTP, KEYWORD and API monitors, and the two SSL flags on those types with
+    an https:// URL. Other monitors leave them unset.
+  EOT
+  type = object({
+    type                         = optional(string, "HTTP")
+    interval                     = optional(number, 300)
+    timeout                      = optional(number)
+    follow_redirections          = optional(bool, true)
+    check_ssl_errors             = optional(bool, true)
+    ssl_expiration_reminder      = optional(bool, true)
+    domain_expiration_reminder   = optional(bool, false)
+    auth_type                    = optional(string)
+    http_method_type             = optional(string)
+    success_http_response_codes  = optional(set(string))
+    tags                         = optional(set(string))
+    regional_data                = optional(string)
+    response_time_threshold_mode = optional(string)
+    region_data = optional(object({
+      auto_select = optional(bool)
+      regions     = optional(set(string))
+      thresholds  = optional(map(number))
+    }))
+    assigned_alert_contacts = optional(list(object({
+      alert_contact    = optional(string)
+      integration      = optional(string)
+      alert_contact_id = optional(string)
+      threshold        = optional(number, 0)
+      recurrence       = optional(number, 0)
+    })))
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = contains(["HTTP", "KEYWORD", "PING", "PORT", "HEARTBEAT", "DNS", "API", "UDP"], var.monitor_defaults.type)
+    error_message = "monitor_defaults: type must be one of HTTP, KEYWORD, PING, PORT, HEARTBEAT, DNS, API or UDP (uppercase)."
+  }
+
+  validation {
+    condition     = var.monitor_defaults.interval > 0
+    error_message = "monitor_defaults: interval must be a positive number of seconds."
+  }
+
+  validation {
+    condition = alltrue([
+      for contact in(var.monitor_defaults.assigned_alert_contacts == null ? [] : var.monitor_defaults.assigned_alert_contacts) :
+      length([for reference in [contact.alert_contact, contact.integration, contact.alert_contact_id] : reference if reference != null]) == 1 &&
+      (contact.alert_contact == null || contains(keys(var.alert_contacts), coalesce(contact.alert_contact, "-"))) &&
+      (contact.integration == null || contains(keys(var.integrations), coalesce(contact.integration, "-"))) &&
+      (contact.alert_contact_id == null || can(regex("^[0-9]+$", coalesce(contact.alert_contact_id, "-")))) &&
+      contact.threshold >= 0 && contact.recurrence >= 0
+    ])
+    error_message = "monitor_defaults: each item of assigned_alert_contacts must set exactly one of alert_contact (a key of alert_contacts), integration (a key of integrations) or a numeric alert_contact_id, with threshold and recurrence of zero or more."
+  }
+
+  validation {
+    condition     = alltrue([for tag in(var.monitor_defaults.tags == null ? [] : var.monitor_defaults.tags) : tag == lower(tag) && trimspace(tag) != ""])
+    error_message = "monitor_defaults: tags must be lowercase and not empty."
+  }
+}
+
+variable "psp_defaults" {
+  description = <<-EOT
+    Values used by every public status page that does not set the attribute itself. A page value always wins,
+    and `custom_settings` is replaced as a whole, not merged. There are no module defaults: an attribute set
+    in neither place is left unmanaged.
+  EOT
+  type = object({
+    monitor_sort                   = optional(string)
+    no_index                       = optional(bool)
+    hide_url_links                 = optional(bool)
+    subscription                   = optional(bool)
+    show_cookie_bar                = optional(bool)
+    share_analytics_consent        = optional(bool)
+    use_small_cookie_consent_modal = optional(bool)
+    custom_settings = optional(object({
+      colors = optional(object({
+        link = optional(string)
+        main = optional(string)
+        text = optional(string)
+      }))
+      features = optional(object({
+        enable_details_page    = optional(bool)
+        enable_floating_status = optional(bool)
+        hide_paused_monitors   = optional(bool)
+        show_bars              = optional(bool)
+        show_monitor_url       = optional(bool)
+        show_outage_details    = optional(bool)
+        show_outage_updates    = optional(bool)
+        show_overall_uptime    = optional(bool)
+        show_uptime_percentage = optional(bool)
+      }))
+      font = optional(object({
+        family = optional(string)
+      }))
+      page = optional(object({
+        density             = optional(string)
+        layout              = optional(string)
+        show_monitor_groups = optional(bool)
+        theme               = optional(string)
+      }))
+    }))
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = var.psp_defaults.monitor_sort == null || contains(
+      ["friendly_name_asc", "friendly_name_desc", "status_up_down_paused", "status_down_up_paused"], coalesce(var.psp_defaults.monitor_sort, "-")
+    )
+    error_message = "psp_defaults: monitor_sort must be friendly_name_asc, friendly_name_desc, status_up_down_paused or status_down_up_paused."
+  }
+}
+
+################################################################################
 # Monitors
 ################################################################################
 
@@ -273,15 +401,14 @@ variable "monitors" {
       and `recurrence` the repeat interval in minutes; both must be 0 on the Free plan.
     - `maintenance_windows`: keys of `maintenance_windows`. Use `maintenance_window_ids` for windows managed elsewhere.
 
-    `auth_type`, `check_ssl_errors`, `ssl_expiration_reminder`, `domain_expiration_reminder` and
-    `follow_redirections` have provider defaults (`HTTP_BASIC` and `false`) that apply when they are unset:
-    always set them, and to their current value when adopting a monitor. Most other optional attributes left
-    unset are not managed and keep their remote value; an empty list or map clears it.
+    `type`, `interval` and the attributes listed in `monitor_defaults` fall back to `monitor_defaults` when
+    they are unset; set them on a monitor only where it differs. Most other optional attributes left unset are
+    not managed and keep their remote value; an empty list or map clears it.
   EOT
   type = map(object({
     name     = string
-    type     = string
-    interval = number
+    type     = optional(string)
+    interval = optional(number)
     url      = optional(string)
     timeout  = optional(number)
 
@@ -378,7 +505,8 @@ variable "monitors" {
 
   validation {
     condition = alltrue([
-      for monitor in values(var.monitors) : contains(["HTTP", "KEYWORD", "PING", "PORT", "HEARTBEAT", "DNS", "API", "UDP"], monitor.type)
+      for monitor in values(var.monitors) :
+      monitor.type == null || contains(["HTTP", "KEYWORD", "PING", "PORT", "HEARTBEAT", "DNS", "API", "UDP"], coalesce(monitor.type, "-"))
     ])
     error_message = "monitors: type must be one of HTTP, KEYWORD, PING, PORT, HEARTBEAT, DNS, API or UDP (uppercase)."
   }
@@ -389,7 +517,7 @@ variable "monitors" {
   }
 
   validation {
-    condition     = alltrue([for monitor in values(var.monitors) : monitor.interval > 0])
+    condition     = alltrue([for monitor in values(var.monitors) : monitor.interval == null || coalesce(monitor.interval, 1) > 0])
     error_message = "monitors: interval must be a positive number of seconds."
   }
 
@@ -397,7 +525,7 @@ variable "monitors" {
   validation {
     condition = alltrue([
       for monitor in values(var.monitors) :
-      monitor.type == "HEARTBEAT" ? monitor.url == null : (monitor.url != null && trimspace(coalesce(monitor.url, " ")) != "")
+      coalesce(monitor.type, var.monitor_defaults.type) == "HEARTBEAT" ? monitor.url == null : (monitor.url != null && trimspace(coalesce(monitor.url, " ")) != "")
     ])
     error_message = "monitors: url is required for every type except HEARTBEAT, and must not be set for HEARTBEAT monitors (UptimeRobot generates it)."
   }

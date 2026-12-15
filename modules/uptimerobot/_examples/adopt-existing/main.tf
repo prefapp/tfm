@@ -10,9 +10,9 @@
 #    apply. The import blocks can be removed after the apply.
 #
 # Most attributes left unset are not managed, so a minimal description can be refined later. The exceptions
-# are auth_type, check_ssl_errors, ssl_expiration_reminder, domain_expiration_reminder and
-# follow_redirections, which have provider defaults: set them to the current values of the monitor, and
-# describe its assigned_alert_contacts, or the plan will not be clean.
+# are the attributes with module or provider defaults (type, interval, auth_type, the SSL flags and
+# follow_redirections): set them, in monitor_defaults or on the monitor, to the current values. Describe the
+# assigned_alert_contacts of each monitor too, or the plan will not be clean.
 
 terraform {
   required_providers {
@@ -38,17 +38,12 @@ module "uptimerobot" {
 
   monitors = {
     website = {
-      name     = "Website"
-      type     = "HTTP"
-      url      = "https://www.example.com"
-      interval = 300
-      group    = "production"
-      # Provider defaults: set them to the current values of the monitor, or the first apply resets them.
-      auth_type                  = "NONE"
-      check_ssl_errors           = true
-      ssl_expiration_reminder    = true
-      domain_expiration_reminder = false
-      follow_redirections        = true
+      name  = "Website"
+      url   = "https://www.example.com"
+      group = "production"
+      # The module defaults (HTTP, 300 s, SSL checks and reminders, following redirections) match this
+      # monitor; auth_type has a provider default (HTTP_BASIC), so a monitor without authentication says so.
+      auth_type = "NONE"
       assigned_alert_contacts = [
         { alert_contact = "oncall" },
         # A Pro SMS contact cannot be managed by Terraform: reference it by its ID.

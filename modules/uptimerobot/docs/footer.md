@@ -1,8 +1,21 @@
-## Unset attributes
+## Defaults and unset attributes
 
-The module passes every optional input you leave unset as `null`. What the provider does with `null` depends on the attribute:
+Every monitor attribute listed in `monitor_defaults`, and every status page attribute listed in `psp_defaults`, takes the value of the object when it is set and the default otherwise. Write only what differs:
 
-- **Provider defaults, always managed**: five monitor attributes have a default in the provider and are set to it when they are not configured: `auth_type` (`HTTP_BASIC`), `check_ssl_errors`, `ssl_expiration_reminder`, `domain_expiration_reminder` and `follow_redirections` (all `false`). Always set them to the value you want, and when adopting a monitor, to its current value: otherwise the first apply resets them.
+```yaml
+monitor_defaults:
+  interval: 60
+  assigned_alert_contacts:
+    - integration: slack
+monitors:
+  web:     { name: "Web", url: "https://www.example.com" }                         # every default
+  api:     { name: "API", url: "https://api.example.com/health", interval: 30 }    # its own interval
+  partner: { name: "Partner", url: "https://partner.example.com", assigned_alert_contacts: [] }  # no contacts
+```
+
+- **Module defaults**: `type = "HTTP"`, `interval = 300`, `follow_redirections = true`, `check_ssl_errors = true`, `ssl_expiration_reminder = true` and `domain_expiration_reminder = false`. They are only applied where UptimeRobot accepts them: the HTTP settings on HTTP, KEYWORD and API monitors, and the SSL flags on those monitors when the URL is https://. `monitor_defaults` replaces them; set an attribute on a monitor to override both.
+- **Lists and objects are replaced, not merged**: a monitor that sets `assigned_alert_contacts`, `region_data` or `tags` does not get the default ones, and a status page that sets `custom_settings` does not get the default settings.
+- **Provider defaults**: `auth_type` (`HTTP_BASIC`), `check_ssl_errors`, `ssl_expiration_reminder`, `domain_expiration_reminder` and `follow_redirections` (all `false`) have a default in the provider that applies when the module sends nothing. The module defaults above cover them, except `auth_type`: when adopting monitors whose authentication type is `NONE`, set it in `monitor_defaults` or on the monitor, or the first apply changes it.
 - **Most other attributes are not managed when unset**: the provider keeps whatever UptimeRobot has and never corrects their drift. Set them to manage them. An empty list or map is not the same as an unset one: `maintenance_windows = []`, `tags = []` or `custom_fields = {}` clear the remote value.
 - **`assigned_alert_contacts` after an import**: the import reads the current assignments into the state, so leaving the input unset plans to remove them. The provider omits a `null` list from the update request, so UptimeRobot keeps the assignments, but the plan is not clean: describe the assignments of an adopted monitor.
 - **Status pages**: `custom_settings` and `monitor_sort` are not read back on import in every case. Set `custom_settings` to the current values, and leave `monitor_sort` unset unless you want to change it.

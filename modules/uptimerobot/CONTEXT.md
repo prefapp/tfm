@@ -36,5 +36,9 @@ _Avoid_: downtime (UptimeRobot uses it for real outages)
 A public status page, the name the provider and the API use. It shows the state of a set of monitors and may carry announcements.
 _Avoid_: dashboard
 
+**default**:
+A value in `monitor_defaults` or `psp_defaults` (or a module default behind them) used by every monitor or status page that does not set the attribute itself. Lists and objects are replaced, never merged.
+_Avoid_: template, base, inheritance
+
 **unmanaged attribute**:
-An optional attribute left unset that the provider does not manage: it keeps its remote value and never corrects its drift. Attributes with a provider default are not unmanaged when unset: they are reset to the default.
+An optional attribute left unset, with no default, that the provider does not manage: it keeps its remote value and never corrects its drift. Attributes with a provider default are not unmanaged when unset: they are reset to the default.

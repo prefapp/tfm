@@ -1,13 +1,54 @@
 ################################################################################
 # Monitors
 #
-# Optional attributes are passed as null when the caller leaves them unset. For most attributes the provider
-# reads null as "not managed" and keeps the remote value. auth_type, check_ssl_errors,
-# ssl_expiration_reminder, domain_expiration_reminder and follow_redirections are the exception: they have
-# provider defaults, so an unset value resets them.
+# Every attribute listed in var.monitor_defaults takes the monitor value when it is set and the default
+# otherwise. Defaults are only applied where UptimeRobot accepts the attribute, so that a default meant for
+# website checks never breaks a PING, PORT or HEARTBEAT monitor (the provider rejects, for example, SSL flags
+# on anything but an HTTP, KEYWORD or API monitor with an https:// URL).
+#
+# Other optional attributes are passed as null when unset. For most of them the provider reads null as
+# "not managed" and keeps the remote value. auth_type, check_ssl_errors, ssl_expiration_reminder,
+# domain_expiration_reminder and follow_redirections have provider defaults instead, so an unset value
+# resets them: that is why the module gives them defaults of its own.
 ################################################################################
 
 locals {
+  monitor_defaults = var.monitor_defaults
+
+  monitor_types = { for key, monitor in var.monitors : key => coalesce(monitor.type, local.monitor_defaults.type) }
+
+  # HTTP, KEYWORD and API monitors accept the HTTP settings; the SSL flags also need an https:// URL.
+  monitor_is_http = { for key, type in local.monitor_types : key => contains(["HTTP", "KEYWORD", "API"], type) }
+  monitor_is_https = {
+    for key, monitor in var.monitors : key => local.monitor_is_http[key] && startswith(lower(coalesce(monitor.url, "-")), "https://")
+  }
+
+  monitor_settings = {
+    for key, monitor in var.monitors : key => {
+      interval = monitor.interval != null ? monitor.interval : local.monitor_defaults.interval
+      # A HEARTBEAT monitor has no timeout.
+      timeout = monitor.timeout != null ? monitor.timeout : (local.monitor_types[key] == "HEARTBEAT" ? null : local.monitor_defaults.timeout)
+      tags    = monitor.tags != null ? monitor.tags : local.monitor_defaults.tags
+
+      follow_redirections         = monitor.follow_redirections != null ? monitor.follow_redirections : (local.monitor_is_http[key] ? local.monitor_defaults.follow_redirections : null)
+      auth_type                   = monitor.auth_type != null ? monitor.auth_type : (local.monitor_is_http[key] ? local.monitor_defaults.auth_type : null)
+      http_method_type            = monitor.http_method_type != null ? monitor.http_method_type : (local.monitor_is_http[key] ? local.monitor_defaults.http_method_type : null)
+      success_http_response_codes = monitor.success_http_response_codes != null ? monitor.success_http_response_codes : (local.monitor_is_http[key] ? local.monitor_defaults.success_http_response_codes : null)
+      check_ssl_errors            = monitor.check_ssl_errors != null ? monitor.check_ssl_errors : (local.monitor_is_https[key] ? local.monitor_defaults.check_ssl_errors : null)
+      ssl_expiration_reminder     = monitor.ssl_expiration_reminder != null ? monitor.ssl_expiration_reminder : (local.monitor_is_https[key] ? local.monitor_defaults.ssl_expiration_reminder : null)
+      domain_expiration_reminder  = monitor.domain_expiration_reminder != null ? monitor.domain_expiration_reminder : local.monitor_defaults.domain_expiration_reminder
+
+      regional_data = monitor.regional_data != null ? monitor.regional_data : local.monitor_defaults.regional_data
+      region_data   = monitor.region_data != null ? monitor.region_data : local.monitor_defaults.region_data
+      # HEARTBEAT and DNS monitors have no slow response alerts.
+      response_time_threshold_mode = monitor.response_time_threshold_mode != null ? monitor.response_time_threshold_mode : (
+        contains(["HEARTBEAT", "DNS"], local.monitor_types[key]) ? null : local.monitor_defaults.response_time_threshold_mode
+      )
+
+      assigned_alert_contacts = monitor.assigned_alert_contacts != null ? monitor.assigned_alert_contacts : local.monitor_defaults.assigned_alert_contacts
+    }
+  }
+
   # Keys and IDs of alert contacts, integrations and maintenance windows resolved to the IDs the provider
   # expects. null stays null, so an unset list leaves the remote assignment untouched.
   #
@@ -17,8 +58,8 @@ locals {
   # configuration against a partial state: a strict lookup of an object that is not imported yet would
   # make the import fail.
   monitor_alert_contacts = {
-    for key, monitor in var.monitors : key => monitor.assigned_alert_contacts == null ? null : [
-      for contact in monitor.assigned_alert_contacts : {
+    for key, settings in local.monitor_settings : key => settings.assigned_alert_contacts == null ? null : [
+      for contact in settings.assigned_alert_contacts : {
         alert_contact_id = (
           contact.alert_contact != null ? lookup(local.alert_contact_ids, contact.alert_contact, null) :
           contact.integration != null ? lookup(local.integration_ids, contact.integration, null) :
@@ -50,13 +91,13 @@ resource "uptimerobot_monitor" "this" {
   for_each = var.monitors
 
   name     = each.value.name
-  type     = each.value.type
-  interval = each.value.interval
+  type     = local.monitor_types[each.key]
+  interval = local.monitor_settings[each.key].interval
   url      = each.value.url
-  timeout  = each.value.timeout
+  timeout  = local.monitor_settings[each.key].timeout
 
   group_id      = each.value.group != null ? lookup(local.monitor_group_ids, each.value.group, null) : each.value.group_id
-  tags          = each.value.tags
+  tags          = local.monitor_settings[each.key].tags
   custom_fields = each.value.custom_fields
   is_paused     = each.value.is_paused
 
@@ -64,18 +105,18 @@ resource "uptimerobot_monitor" "this" {
   maintenance_window_ids  = local.monitor_maintenance_window_ids[each.key]
 
   # HTTP, KEYWORD and API
-  http_method_type            = each.value.http_method_type
-  auth_type                   = each.value.auth_type
+  http_method_type            = local.monitor_settings[each.key].http_method_type
+  auth_type                   = local.monitor_settings[each.key].auth_type
   http_username               = each.value.http_username
   http_password               = each.value.http_password
   custom_http_headers         = each.value.custom_http_headers
-  follow_redirections         = each.value.follow_redirections
-  success_http_response_codes = each.value.success_http_response_codes
+  follow_redirections         = local.monitor_settings[each.key].follow_redirections
+  success_http_response_codes = local.monitor_settings[each.key].success_http_response_codes
   post_value_data             = each.value.post_value_data
   post_value_kv               = each.value.post_value_kv
-  ssl_expiration_reminder     = each.value.ssl_expiration_reminder
-  check_ssl_errors            = each.value.check_ssl_errors
-  domain_expiration_reminder  = each.value.domain_expiration_reminder
+  ssl_expiration_reminder     = local.monitor_settings[each.key].ssl_expiration_reminder
+  check_ssl_errors            = local.monitor_settings[each.key].check_ssl_errors
+  domain_expiration_reminder  = local.monitor_settings[each.key].domain_expiration_reminder
 
   # KEYWORD
   keyword_type      = each.value.keyword_type
@@ -90,10 +131,10 @@ resource "uptimerobot_monitor" "this" {
   grace_period = each.value.grace_period
 
   # Regions and slow response alerts
-  regional_data                = each.value.regional_data
-  region_data                  = each.value.region_data
+  regional_data                = local.monitor_settings[each.key].regional_data
+  region_data                  = local.monitor_settings[each.key].region_data
   response_time_threshold      = each.value.response_time_threshold
-  response_time_threshold_mode = each.value.response_time_threshold_mode
+  response_time_threshold_mode = local.monitor_settings[each.key].response_time_threshold_mode
 
   config = each.value.config
 }

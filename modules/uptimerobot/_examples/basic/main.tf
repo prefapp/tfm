@@ -26,11 +26,11 @@ module "uptimerobot" {
   }
 
   monitors = {
+    # type (HTTP) and interval (300 s, the shortest of the Free plan) come from the module defaults,
+    # together with SSL checks and reminders and following redirections.
     website = {
-      name     = "Website"
-      type     = "HTTP"
-      url      = "https://www.example.com"
-      interval = 300 # 5 minutes, the shortest interval of the Free plan
+      name = "Website"
+      url  = "https://www.example.com"
 
       # Free plan: threshold and recurrence must be 0 (their default).
       assigned_alert_contacts = [
@@ -39,10 +39,9 @@ module "uptimerobot" {
     }
 
     api = {
-      name     = "API health"
-      type     = "KEYWORD"
-      url      = "https://api.example.com/health"
-      interval = 300
+      name = "API health"
+      type = "KEYWORD"
+      url  = "https://api.example.com/health"
 
       # Alert when the response body does not contain "ok".
       keyword_type      = "ALERT_NOT_EXISTS"

@@ -73,21 +73,33 @@ module "uptimerobot" {
     }
   }
 
+  # Values shared by most monitors. Each monitor only states what differs; lists such as
+  # assigned_alert_contacts are replaced, not merged, so a monitor with its own list does not get these.
+  monitor_defaults = {
+    interval = 60
+    timeout  = 30
+    assigned_alert_contacts = [
+      { alert_contact = "oncall" },
+    ]
+  }
+
+  # Values shared by the status pages.
+  psp_defaults = {
+    monitor_sort = "status_down_up_paused"
+    no_index     = true
+  }
+
   monitors = {
-    # HTTP check with SSL and domain expiry reminders, notifying email immediately and Slack after
-    # 5 minutes, repeating every 30 minutes while the incident lasts.
+    # HTTPS check (the module defaults add SSL checks, SSL expiry reminders and following redirections)
+    # with a domain expiry reminder, notifying email immediately and Slack after 5 minutes, repeating every
+    # 30 minutes while the incident lasts.
     website = {
       name                       = "Website"
-      type                       = "HTTP"
       url                        = "https://www.example.com"
-      interval                   = 60
-      timeout                    = 30
       group                      = "production"
       tags                       = ["production", "web"]
       custom_fields              = { owner = "web-team" }
-      ssl_expiration_reminder    = true
       domain_expiration_reminder = true
-      check_ssl_errors           = true
       config = {
         ssl_expiration_period_days = [30, 14, 7, 1]
       }
@@ -108,7 +120,6 @@ module "uptimerobot" {
       name             = "API status"
       type             = "API"
       url              = "https://api.example.com/status"
-      interval         = 60
       http_method_type = "GET"
       group            = "production"
       tags             = ["production", "api"]
@@ -138,9 +149,6 @@ module "uptimerobot" {
       port     = 5432
       interval = 300
       group    = "internal"
-      assigned_alert_contacts = [
-        { alert_contact = "oncall" },
-      ]
     }
 
     # Ping.
@@ -150,6 +158,8 @@ module "uptimerobot" {
       url      = "203.0.113.10"
       interval = 300
       group    = "internal"
+      # No notifications: opt out of the default contacts.
+      assigned_alert_contacts = []
     }
 
     # DNS monitor: alerts when the A record stops resolving to these addresses.
@@ -173,9 +183,6 @@ module "uptimerobot" {
       interval     = 86400
       grace_period = 3600
       group        = "internal"
-      assigned_alert_contacts = [
-        { alert_contact = "oncall" },
-      ]
     }
   }
 
@@ -183,7 +190,7 @@ module "uptimerobot" {
     public = {
       name          = "Example status"
       monitors      = ["website", "api"]
-      monitor_sort  = "status_down_up_paused"
+      no_index      = false
       homepage_link = "https://www.example.com"
       custom_domain = "status.example.com" # needs a CNAME to stats.uptimerobot.com
       custom_settings = {
@@ -202,7 +209,6 @@ module "uptimerobot" {
       name     = "Internal status"
       monitors = ["postgres", "gateway", "nightly_backup"]
       password = var.status_page_password
-      no_index = true
     }
   }
 
