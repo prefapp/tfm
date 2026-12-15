@@ -17,6 +17,7 @@ locals {
 }
 
 # Attributes listed in var.psp_defaults take the page value when it is set and the default otherwise.
+# https://registry.terraform.io/providers/uptimerobot/uptimerobot/1.15.0/docs/resources/psp
 resource "uptimerobot_psp" "this" {
   for_each = var.psps
 
@@ -45,6 +46,7 @@ resource "uptimerobot_psp" "this" {
 # Public status page announcements
 ################################################################################
 
+# https://registry.terraform.io/providers/uptimerobot/uptimerobot/1.15.0/docs/resources/psp_announcement
 resource "uptimerobot_psp_announcement" "this" {
   for_each = var.psp_announcements
 

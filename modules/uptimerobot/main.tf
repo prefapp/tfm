@@ -20,6 +20,7 @@ locals {
 # Monitor groups
 ################################################################################
 
+# https://registry.terraform.io/providers/uptimerobot/uptimerobot/1.15.0/docs/resources/monitor_group
 resource "uptimerobot_monitor_group" "this" {
   for_each = var.monitor_groups
 

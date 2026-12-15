@@ -87,6 +87,7 @@ locals {
   }
 }
 
+# https://registry.terraform.io/providers/uptimerobot/uptimerobot/1.15.0/docs/resources/monitor
 resource "uptimerobot_monitor" "this" {
   for_each = var.monitors
 

@@ -6,6 +6,7 @@
 # for the same window would make the window and its monitors fight over the assignment on every plan.
 ################################################################################
 
+# https://registry.terraform.io/providers/uptimerobot/uptimerobot/1.15.0/docs/resources/maintenance_window
 resource "uptimerobot_maintenance_window" "this" {
   for_each = var.maintenance_windows
 

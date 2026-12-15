@@ -5,6 +5,7 @@
 # monitors reference them by ID instead.
 ################################################################################
 
+# https://registry.terraform.io/providers/uptimerobot/uptimerobot/1.15.0/docs/resources/alert_contact
 resource "uptimerobot_alert_contact" "this" {
   for_each = var.alert_contacts
 
@@ -26,6 +27,7 @@ resource "uptimerobot_alert_contact" "this" {
 # Integrations
 ################################################################################
 
+# https://registry.terraform.io/providers/uptimerobot/uptimerobot/1.15.0/docs/resources/integration
 resource "uptimerobot_integration" "this" {
   for_each = var.integrations
 
