@@ -6,7 +6,7 @@ This module manages the monitoring setup of an [UptimeRobot](https://uptimerobot
 
 Every object is declared in a map indexed by a key of your choice, and objects reference each other by those keys: a monitor names its group, its alert contacts, its integrations and its maintenance windows; a status page names its monitors; an announcement names its status page. The module resolves the keys to the numeric IDs that UptimeRobot expects, so a configuration never contains IDs of objects it manages. Objects managed elsewhere, such as Pro SMS contacts, which the public API cannot create, are referenced by ID instead.
 
-The module is a composite module: one call, one Terraform state, the whole setup of a team or of a whole account. It is just as usable for a single service (a few monitors and the contacts they notify) as for adopting an existing account object by object, because an attribute left unset is never managed (see *Unset attributes are not managed* below). It works with the Free plan; settings that need a paid plan are noted in the input descriptions.
+The module is a composite module: one call, one Terraform state, the whole setup of a team or of a whole account. It is just as usable for a single service (a few monitors and the contacts they notify) as for adopting an existing account object by object, because most attributes left unset are not managed (see *Unset attributes* below). It works with the Free plan; settings that need a paid plan are noted in the input descriptions.
 
 ## Key Features
 
@@ -14,7 +14,7 @@ The module is a composite module: one call, one Terraform state, the whole setup
 - **References by key**: monitors, groups, alert contacts, integrations, maintenance windows, status pages and announcements reference each other by the keys of the input maps, and the plan fails early when a key does not exist.
 - **Notification policies**: each monitor assigns alert contacts and integrations with their own delay (`threshold`) and repeat interval (`recurrence`).
 - **Status pages**: public status pages with their monitors, custom domain, branding, password protection and pinned announcements.
-- **Safe adoption**: unset attributes keep their remote value, so existing objects can be imported and described progressively, without resetting the settings that are not described yet.
+- **Progressive adoption**: most unset attributes keep their remote value, so existing objects can be imported and described progressively. The few attributes with provider defaults are documented below.
 - **Fails closed**: enums, formats, mutually exclusive settings and cross references are validated at plan time, and the provider adds its own type-specific validation.
 
 ## Prerequisites

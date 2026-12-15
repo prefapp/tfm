@@ -1,9 +1,10 @@
 ################################################################################
 # Monitors
 #
-# Optional attributes are passed as null when the caller leaves them unset. For this provider null means
-# "not managed": the remote value is kept, so drift on an unset attribute is never corrected. That is
-# deliberate, so that adopting existing monitors does not reset settings the caller has not described yet.
+# Optional attributes are passed as null when the caller leaves them unset. For most attributes the provider
+# reads null as "not managed" and keeps the remote value. auth_type, check_ssl_errors,
+# ssl_expiration_reminder, domain_expiration_reminder and follow_redirections are the exception: they have
+# provider defaults, so an unset value resets them.
 ################################################################################
 
 locals {

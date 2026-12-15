@@ -9,8 +9,10 @@
 # 3. Run `terraform plan`. It must only show imports. Adjust the inputs until it shows no other change, then
 #    apply. The import blocks can be removed after the apply.
 #
-# An attribute left unset is not managed, so it is safe to start with a minimal description of each object
-# and add attributes later: the provider keeps the remote values of the attributes that are not set.
+# Most attributes left unset are not managed, so a minimal description can be refined later. The exceptions
+# are auth_type, check_ssl_errors, ssl_expiration_reminder, domain_expiration_reminder and
+# follow_redirections, which have provider defaults: set them to the current values of the monitor, and
+# describe its assigned_alert_contacts, or the plan will not be clean.
 
 terraform {
   required_providers {
@@ -41,6 +43,12 @@ module "uptimerobot" {
       url      = "https://www.example.com"
       interval = 300
       group    = "production"
+      # Provider defaults: set them to the current values of the monitor, or the first apply resets them.
+      auth_type                  = "NONE"
+      check_ssl_errors           = true
+      ssl_expiration_reminder    = true
+      domain_expiration_reminder = false
+      follow_redirections        = true
       assigned_alert_contacts = [
         { alert_contact = "oncall" },
         # A Pro SMS contact cannot be managed by Terraform: reference it by its ID.

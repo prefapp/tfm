@@ -273,9 +273,10 @@ variable "monitors" {
       and `recurrence` the repeat interval in minutes; both must be 0 on the Free plan.
     - `maintenance_windows`: keys of `maintenance_windows`. Use `maintenance_window_ids` for windows managed elsewhere.
 
-    An optional attribute left unset is not managed: the provider keeps whatever UptimeRobot has. Set it to
-    manage it. In particular, leaving `assigned_alert_contacts`, `maintenance_windows`, `tags` or `custom_fields`
-    unset keeps the remote value, while an empty list or map clears it.
+    `auth_type`, `check_ssl_errors`, `ssl_expiration_reminder`, `domain_expiration_reminder` and
+    `follow_redirections` have provider defaults (`HTTP_BASIC` and `false`) that apply when they are unset:
+    always set them, and to their current value when adopting a monitor. Most other optional attributes left
+    unset are not managed and keep their remote value; an empty list or map clears it.
   EOT
   type = map(object({
     name     = string

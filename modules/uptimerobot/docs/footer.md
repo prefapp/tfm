@@ -1,10 +1,11 @@
-## Unset attributes are not managed
+## Unset attributes
 
-For the `uptimerobot` provider, an optional attribute that is not set means *keep whatever UptimeRobot has*, not *reset to the default*. The module passes every optional input you leave unset as `null`, so:
+The module passes every optional input you leave unset as `null`. What the provider does with `null` depends on the attribute:
 
-- Drift on an attribute you have not set is never corrected. Set the attribute to manage it.
-- An empty list or map is not the same as an unset one: `assigned_alert_contacts = []`, `maintenance_windows = []`, `tags = []` or `custom_fields = {}` clear the remote value, while leaving them unset keeps it.
-- This is what makes adoption safe: an imported monitor can be described with only `name`, `type`, `url` and `interval` and refined later.
+- **Provider defaults, always managed**: five monitor attributes have a default in the provider and are set to it when they are not configured: `auth_type` (`HTTP_BASIC`), `check_ssl_errors`, `ssl_expiration_reminder`, `domain_expiration_reminder` and `follow_redirections` (all `false`). Always set them to the value you want, and when adopting a monitor, to its current value: otherwise the first apply resets them.
+- **Most other attributes are not managed when unset**: the provider keeps whatever UptimeRobot has and never corrects their drift. Set them to manage them. An empty list or map is not the same as an unset one: `maintenance_windows = []`, `tags = []` or `custom_fields = {}` clear the remote value.
+- **`assigned_alert_contacts` after an import**: the import reads the current assignments into the state, so leaving the input unset plans to remove them. The provider omits a `null` list from the update request, so UptimeRobot keeps the assignments, but the plan is not clean: describe the assignments of an adopted monitor.
+- **Status pages**: `custom_settings` and `monitor_sort` are not read back on import in every case. Set `custom_settings` to the current values, and leave `monitor_sort` unset unless you want to change it.
 
 ## Import
 
@@ -29,7 +30,7 @@ import {
 }
 ```
 
-After importing, adjust the inputs until `terraform plan` shows no change. Some values are not returned by the API and therefore cannot be imported: the passwords of monitors (`http_password`) and status pages (`password`), the push identity of mobile contacts (`one_signal_user_id`, `device_fingerprint`) and the `icon` and `logo` files of status pages. Setting them after an import is an in-place update.
+After importing, adjust the inputs until `terraform plan` shows no change (see *Unset attributes* above for the attributes that always need a value). Some values are not returned by the API and therefore cannot be imported: the passwords of monitors (`http_password`) and status pages (`password`), the push identity of mobile contacts (`one_signal_user_id`, `device_fingerprint`) and the `icon` and `logo` files of status pages. Setting them after an import is an in-place update.
 
 Pro SMS and voice contacts and the contacts of other members of the organisation cannot be managed: reference them in `assigned_alert_contacts` with `alert_contact_id`. The `uptimerobot_all_alert_contacts` data source lists their IDs.
 

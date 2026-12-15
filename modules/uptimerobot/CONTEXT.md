@@ -37,4 +37,4 @@ A public status page, the name the provider and the API use. It shows the state 
 _Avoid_: dashboard
 
 **unmanaged attribute**:
-An optional attribute left unset. The provider keeps its remote value and never corrects its drift.
+An optional attribute left unset that the provider does not manage: it keeps its remote value and never corrects its drift. Attributes with a provider default are not unmanaged when unset: they are reset to the default.
