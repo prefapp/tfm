@@ -54,10 +54,10 @@
     "modules/azure-private-dns-zone": "0.2.2",
     "modules/azure-dns-zone": "0.4.0",
     "modules/azure-vnet-gateway": "0.1.1",
-    "modules/github-team": "0.2.0",
+    "modules/github-team": "0.2.1",
     "modules/azure-vnet-gateway-connection": "0.1.1",
     "modules/azure-localnet-gateway": "0.1.2",
-    "modules/github-membership": "0.2.0",
+    "modules/github-membership": "0.2.1",
     "modules/github-repo-secrets-section": "0.1.2",
     "modules/github-files-set": "0.1.2",
     "modules/github-repo": "1.0.0",
@@ -76,5 +76,5 @@
     "modules/ovh-container-registry": "0.1.0",
     "modules/github-org-secrets-section": "0.2.0",
     "modules/ovh-mysql": "0.2.0",
-    "modules/ovh-postgresql": "0.2.0"
+    "modules/ovh-postgresql": "0.4.0"
 }

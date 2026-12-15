@@ -60,11 +60,12 @@ locals {
     }
   ]
 
+  admin_secret_path = coalesce(var.admin_secret_path, "postgresql/${var.name}/avnadmin")
   user_secret_paths = {
-    for key, user in var.users : key => coalesce(user.secret_path, "${var.name}/${user.name}")
+    for key, user in var.users : key => coalesce(user.secret_path, "postgresql/${var.name}/${user.name}")
   }
   pool_secret_paths = {
-    for key, pool in var.connection_pools : key => coalesce(pool.secret_path, "${var.name}/pools/${pool.name}")
+    for key, pool in var.connection_pools : key => coalesce(pool.secret_path, "postgresql/${var.name}/pools/${pool.name}")
   }
 
   supported_extensions = toset([
@@ -81,10 +82,10 @@ locals {
   ])
 
   extension_version_constraints = {
-    bool_plperl   = contains(["15", "16", "17", "18"], var.engine_version)
-    hll           = contains(["15", "16", "17", "18"], var.engine_version)
-    pg_similarity = contains(["15", "16", "17", "18"], var.engine_version)
-    pgvector      = contains(["15", "16", "17", "18"], var.engine_version)
+    bool_plperl   = contains(["15", "16", "17", "18", "19"], var.engine_version)
+    hll           = contains(["15", "16", "17", "18", "19"], var.engine_version)
+    pg_similarity = contains(["15", "16", "17", "18", "19"], var.engine_version)
+    pgvector      = contains(["15", "16", "17", "18", "19"], var.engine_version)
     pgvectorscale = contains(["16", "17"], var.engine_version)
     timescaledb   = var.engine_version != "18"
   }

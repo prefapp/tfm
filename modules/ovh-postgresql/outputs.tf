@@ -38,6 +38,16 @@ output "postgresql_ca" {
   value       = data.ovh_cloud_project_database_certificates.certificates.ca
 }
 
+output "admin_username" {
+  description = "OVHcloud PostgreSQL administrator username."
+  value       = ovh_cloud_project_database_postgresql_user.admin.name
+}
+
+output "admin_secret_path" {
+  description = "OKMS path containing the JSON avnadmin connection details and password."
+  value       = ovh_okms_secret.admin.path
+}
+
 output "user_secret_paths" {
   description = "OKMS paths containing direct-connection credentials by configured user key."
   value       = { for key, secret in ovh_okms_secret.user : key => secret.path }

@@ -11,11 +11,12 @@ The module validates PostgreSQL versions and regions against separate allowlists
 ## Key Features
 
 - **Private by default**: discovers one existing private network and subnet; defaults IP restrictions to the subnet CIDR.
-- **Plan-sized clusters**: generates one node for `discovery`, two for `production`, and three for `advanced`.
+- **Plan-sized clusters**: generates one node for `discovery` and `essential`, two for `production` and `business`, and three for `advanced` and `enterprise`.
 - **Maintained option catalogue**: checks version, region, plan, flavor and disk size against separate allowlists and plan-specific limits; it does not validate combinations or live availability.
 - **Disk range and increment**: enforces the catalogue minimum, maximum and storage increment for the selected plan and flavor before apply.
 - **Database identities**: provisions databases, users with the supported `replication` role, and managed PgBouncer pools.
 - **Credentials in OKMS**: writes direct connection JSON and pool URIs to distinct secret paths; outputs paths, never credentials.
+- **Administrator credentials**: maps OVHcloud's built-in `avnadmin` account, resets its password once and publishes it to OKMS at `postgresql/<name>/avnadmin`, the same pattern as `ovh-mysql` (`mysql/<name>/avnadmin`). Use it only for administrative SQL such as ownership and grants, never as an application account.
 - **Lifecycle safety**: deletion protection defaults to enabled; destroy-time guards protect managed databases, users, pools and OKMS secrets.
 - **Common service outputs**: exposes the service ID, description, status, direct endpoint, CA, service name and database names following the `ovh-mysql` output pattern.
 

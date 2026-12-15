@@ -50,9 +50,18 @@ run "reject_unlisted_region" {
 run "reject_unlisted_engine_version" {
   command = plan
   variables {
-    engine_version = "19"
+    engine_version = "20"
   }
   expect_failures = [var.engine_version]
+}
+
+run "reject_db1_flavor_on_discovery_plan" {
+  command = plan
+  variables {
+    plan   = "discovery"
+    flavor = "db1-4"
+  }
+  expect_failures = [var.flavor]
 }
 
 run "reject_unlisted_flavor" {
@@ -100,6 +109,15 @@ run "reject_invalid_user_role" {
   variables {
     databases = { app = "app" }
     users     = { app = { name = "app", database = "app", roles = ["superuser"] } }
+  }
+  expect_failures = [var.users]
+}
+
+run "reject_user_named_avnadmin" {
+  command = plan
+  variables {
+    databases = { app = "app" }
+    users     = { app = { name = "avnadmin", database = "app" } }
   }
   expect_failures = [var.users]
 }
