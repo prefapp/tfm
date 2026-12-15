@@ -9,24 +9,36 @@
 locals {
   # Keys and IDs of alert contacts, integrations and maintenance windows resolved to the IDs the provider
   # expects. null stays null, so an unset list leaves the remote assignment untouched.
+  #
+  # References are looked up leniently (skipped when the key is missing) on purpose. In a plan or an apply
+  # every key is present, because the variable validations reject unknown keys and the resource maps are
+  # keyed by the input maps. But `terraform import` imports one object at a time and evaluates the whole
+  # configuration against a partial state: a strict lookup of an object that is not imported yet would
+  # make the import fail.
   monitor_alert_contacts = {
     for key, monitor in var.monitors : key => monitor.assigned_alert_contacts == null ? null : [
       for contact in monitor.assigned_alert_contacts : {
         alert_contact_id = (
-          contact.alert_contact != null ? local.alert_contact_ids[contact.alert_contact] :
-          contact.integration != null ? local.integration_ids[contact.integration] :
+          contact.alert_contact != null ? lookup(local.alert_contact_ids, contact.alert_contact, null) :
+          contact.integration != null ? lookup(local.integration_ids, contact.integration, null) :
           contact.alert_contact_id
         )
         threshold  = contact.threshold
         recurrence = contact.recurrence
       }
+      if contact.alert_contact_id != null ||
+      (contact.alert_contact != null && contains(keys(local.alert_contact_ids), coalesce(contact.alert_contact, "-"))) ||
+      (contact.integration != null && contains(keys(local.integration_ids), coalesce(contact.integration, "-")))
     ]
   }
 
   monitor_maintenance_window_ids = {
     for key, monitor in var.monitors : key => (
       monitor.maintenance_windows == null && monitor.maintenance_window_ids == null ? null : toset(concat(
-        [for window in(monitor.maintenance_windows == null ? [] : monitor.maintenance_windows) : local.maintenance_window_ids[window]],
+        [
+          for window in(monitor.maintenance_windows == null ? [] : monitor.maintenance_windows) :
+          local.maintenance_window_ids[window] if contains(keys(local.maintenance_window_ids), window)
+        ],
         tolist(monitor.maintenance_window_ids == null ? [] : monitor.maintenance_window_ids),
       ))
     )
@@ -42,7 +54,7 @@ resource "uptimerobot_monitor" "this" {
   url      = each.value.url
   timeout  = each.value.timeout
 
-  group_id      = each.value.group != null ? local.monitor_group_ids[each.value.group] : each.value.group_id
+  group_id      = each.value.group != null ? lookup(local.monitor_group_ids, each.value.group, null) : each.value.group_id
   tags          = each.value.tags
   custom_fields = each.value.custom_fields
   is_paused     = each.value.is_paused

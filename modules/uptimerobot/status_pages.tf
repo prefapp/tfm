@@ -4,11 +4,12 @@
 
 locals {
   # Monitors of this module (by key) and monitors managed elsewhere (by ID). null when neither is set, so the
-  # provider keeps the remote list; auto_add_monitors pages always get null.
+  # provider keeps the remote list. Keys are looked up leniently so that `terraform import` of one object
+  # at a time works (see monitors.tf).
   psp_monitor_ids = {
     for key, psp in var.psps : key => (
       psp.monitors == null && psp.monitor_ids == null ? null : toset(concat(
-        [for monitor in(psp.monitors == null ? [] : psp.monitors) : local.monitor_ids[monitor]],
+        [for monitor in(psp.monitors == null ? [] : psp.monitors) : local.monitor_ids[monitor] if contains(keys(local.monitor_ids), monitor)],
         tolist(psp.monitor_ids == null ? [] : psp.monitor_ids),
       ))
     )
@@ -46,7 +47,7 @@ resource "uptimerobot_psp" "this" {
 resource "uptimerobot_psp_announcement" "this" {
   for_each = var.psp_announcements
 
-  psp_id     = each.value.psp != null ? local.psp_ids[each.value.psp] : each.value.psp_id
+  psp_id     = each.value.psp != null ? lookup(local.psp_ids, each.value.psp, null) : each.value.psp_id
   title      = each.value.title
   content    = each.value.content
   status     = each.value.status
