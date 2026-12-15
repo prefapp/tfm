@@ -234,6 +234,9 @@
         },
         "modules/ovh-postgresql": {
             "package-name": "ovh-postgresql"
+        },
+        "modules/uptimerobot": {
+            "package-name": "uptimerobot"
         }
     }
 }
