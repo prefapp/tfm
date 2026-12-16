@@ -50,6 +50,18 @@ variable "cluster_cloud_backup" {
   type        = bool
 }
 
+variable "cluster_pit_enabled" {
+  description = "Whether continuous cloud backup (point-in-time restore) is enabled. Requires cluster_cloud_backup. The window is snapshot_execution_config.restore_window_days. null leaves the current Atlas value untouched."
+  type        = bool
+  default     = null
+}
+
+variable "cluster_termination_protection_enabled" {
+  description = "Whether termination protection is enabled, so the cluster (and its snapshots) cannot be deleted until it is turned off. null leaves the current Atlas value untouched."
+  type        = bool
+  default     = null
+}
+
 variable "cluster_auto_scaling_disk_gb_enabled" {
   description = "Whether or not disk autoscaling is enabled"
   type        = bool
@@ -122,6 +134,12 @@ variable "snapshot_execution_config" {
   })
 }
 
+variable "backup_schedule_update_snapshots" {
+  description = "Apply retention changes to snapshots that already exist, not only to new ones. Shortening retention with this set deletes existing snapshots older than the new retention."
+  type        = bool
+  default     = null
+}
+
 # Scheduled retention policies for snapshots
 variable "scheduled_retention_policies" {
   description = "Scheduled retention policies for snapshots"
@@ -154,52 +172,33 @@ variable "scheduled_retention_policies" {
   })
 
   validation {
-    condition = (
-      (
-        !contains(keys(var.scheduled_retention_policies), "hourly") ||
+    condition = alltrue([
+      var.scheduled_retention_policies.hourly == null ? true : (
+        contains([1, 2, 4, 6, 8, 12], var.scheduled_retention_policies.hourly.frequency_interval) &&
+        contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.hourly.retention_unit)
+      ),
+      var.scheduled_retention_policies.daily == null ? true : (
+        var.scheduled_retention_policies.daily.frequency_interval > 0 &&
+        contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.daily.retention_unit)
+      ),
+      var.scheduled_retention_policies.weekly == null ? true : (
+        var.scheduled_retention_policies.weekly.frequency_interval >= 1 &&
+        var.scheduled_retention_policies.weekly.frequency_interval <= 7 &&
+        contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.weekly.retention_unit)
+      ),
+      var.scheduled_retention_policies.monthly == null ? true : (
         (
-          contains([1, 2, 4, 6, 8, 12], var.scheduled_retention_policies.hourly.frequency_interval) &&
-          contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.hourly.retention_unit)
-        )
-      )
-      &&
-      (
-        !contains(keys(var.scheduled_retention_policies), "daily") ||
-        (
-          var.scheduled_retention_policies.daily.frequency_interval > 0 &&
-          contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.daily.retention_unit)
-        )
-      )
-      &&
-      (
-        !contains(keys(var.scheduled_retention_policies), "weekly") ||
-        (
-          var.scheduled_retention_policies.weekly.frequency_interval >= 1 &&
-          var.scheduled_retention_policies.weekly.frequency_interval <= 7 &&
-          contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.weekly.retention_unit)
-        )
-      )
-      &&
-      (
-        !contains(keys(var.scheduled_retention_policies), "monthly") ||
-        (
-          (
-        (var.scheduled_retention_policies.monthly.frequency_interval >= 1 && var.scheduled_retention_policies.monthly.frequency_interval <= 28) ||
-        var.scheduled_retention_policies.monthly.frequency_interval == 40
-          ) &&
-          contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.monthly.retention_unit)
-        )
-      )
-      &&
-      (
-        !contains(keys(var.scheduled_retention_policies), "yearly") ||
-        (
-          var.scheduled_retention_policies.yearly.frequency_interval >= 1 &&
-          var.scheduled_retention_policies.yearly.frequency_interval <= 12 &&
-          contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.yearly.retention_unit)
-        )
-      )
-    )
+          (var.scheduled_retention_policies.monthly.frequency_interval >= 1 && var.scheduled_retention_policies.monthly.frequency_interval <= 28) ||
+          var.scheduled_retention_policies.monthly.frequency_interval == 40
+        ) &&
+        contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.monthly.retention_unit)
+      ),
+      var.scheduled_retention_policies.yearly == null ? true : (
+        var.scheduled_retention_policies.yearly.frequency_interval >= 1 &&
+        var.scheduled_retention_policies.yearly.frequency_interval <= 12 &&
+        contains(["days", "weeks", "months", "years"], var.scheduled_retention_policies.yearly.retention_unit)
+      ),
+    ])
     error_message = "Retention policy values are invalid. Check allowed values for frequency_interval and retention_unit for each policy type."
   }
 }
