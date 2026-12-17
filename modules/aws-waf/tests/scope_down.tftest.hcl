@@ -401,3 +401,89 @@ run "reject_scope_down_with_two_types" {
 
   expect_failures = [var.custom_rules]
 }
+
+run "top_level_label_match" {
+  command = plan
+
+  variables {
+    custom_rules = [{
+      name      = "sd-label"
+      priority  = 50
+      action    = "block"
+      statement = { rate_based = { limit = 100, scope_down_statement = { label_match = { scope = "LABEL", key = "awswaf:managed:aws:anonymous-ip-list:AnonymousIPList" } } } }
+    }]
+  }
+
+  assert {
+    condition     = one([for r in aws_wafv2_web_acl.this.rule : r if r.name == "sd-label"]).statement[0].rate_based_statement[0].scope_down_statement[0].label_match_statement[0].scope == "LABEL"
+    error_message = "Expected a top-level label_match_statement with scope LABEL."
+  }
+
+  assert {
+    condition     = one([for r in aws_wafv2_web_acl.this.rule : r if r.name == "sd-label"]).statement[0].rate_based_statement[0].scope_down_statement[0].label_match_statement[0].key == "awswaf:managed:aws:anonymous-ip-list:AnonymousIPList"
+    error_message = "Expected the label_match key to be rendered."
+  }
+}
+
+run "top_level_not_label_match" {
+  command = plan
+
+  variables {
+    custom_rules = [{
+      name      = "sd-not-label"
+      priority  = 51
+      action    = "block"
+      statement = { rate_based = { limit = 100, scope_down_statement = { not = { label_match = { scope = "LABEL", key = "awswaf:managed:aws:bot-control:bot:verified" } } } } }
+    }]
+  }
+
+  assert {
+    condition     = one([for r in aws_wafv2_web_acl.this.rule : r if r.name == "sd-not-label"]).statement[0].rate_based_statement[0].scope_down_statement[0].not_statement[0].statement[0].label_match_statement[0].key == "awswaf:managed:aws:bot-control:bot:verified"
+    error_message = "Expected not_statement > statement > label_match_statement."
+  }
+}
+
+run "reject_top_level_not_empty" {
+  command = plan
+
+  variables {
+    custom_rules = [{
+      name      = "bad"
+      priority  = 40
+      action    = "block"
+      statement = { rate_based = { limit = 100, scope_down_statement = { not = {} } } }
+    }]
+  }
+
+  expect_failures = [var.custom_rules]
+}
+
+run "reject_top_level_not_with_two_leaves" {
+  command = plan
+
+  variables {
+    custom_rules = [{
+      name      = "bad"
+      priority  = 40
+      action    = "block"
+      statement = { rate_based = { limit = 100, scope_down_statement = { not = { geo_match = { country_codes = ["ES"] }, label_match = { scope = "LABEL", key = "x" } } } } }
+    }]
+  }
+
+  expect_failures = [var.custom_rules]
+}
+
+run "reject_top_level_label_match_with_another_type" {
+  command = plan
+
+  variables {
+    custom_rules = [{
+      name      = "bad"
+      priority  = 40
+      action    = "block"
+      statement = { rate_based = { limit = 100, scope_down_statement = { label_match = { scope = "LABEL", key = "x" }, geo_match = { country_codes = ["ES"] } } } }
+    }]
+  }
+
+  expect_failures = [var.custom_rules]
+}

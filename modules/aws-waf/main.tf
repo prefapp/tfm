@@ -535,10 +535,26 @@ resource "aws_wafv2_web_acl" "this" {
                   }
                 }
 
+                dynamic "label_match_statement" {
+                  for_each = try(scope_down_statement.value.label_match, null) != null ? [scope_down_statement.value.label_match] : []
+                  content {
+                    scope = label_match_statement.value.scope
+                    key   = label_match_statement.value.key
+                  }
+                }
+
                 dynamic "not_statement" {
                   for_each = try(scope_down_statement.value.not, null) != null ? [scope_down_statement.value.not] : []
                   content {
                     statement {
+                      dynamic "label_match_statement" {
+                        for_each = try(not_statement.value.label_match, null) != null ? [not_statement.value.label_match] : []
+                        content {
+                          scope = label_match_statement.value.scope
+                          key   = label_match_statement.value.key
+                        }
+                      }
+
                       dynamic "geo_match_statement" {
                         for_each = try(not_statement.value.geo_match, null) != null ? [not_statement.value.geo_match] : []
                         content {
