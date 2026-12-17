@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/prefapp/tfm/compare/github-repo-v1.0.0...github-repo-v1.1.0) (2026-12-17)
+
+
+### Features
+
+* **github-repo:** expose repository and organization IDs for immutable OIDC subject claims ([#1509](https://github.com/prefapp/tfm/issues/1509)) ([36fc536](https://github.com/prefapp/tfm/commit/36fc53649ca505de0dd6af8fd5e08fe66496e122))
+
 ## [1.0.0](https://github.com/prefapp/tfm/compare/github-repo-v0.9.0...github-repo-v1.0.0) (2026-12-01)
 
 
