@@ -23,6 +23,11 @@ This module creates a MongoDB Atlas cluster.
   - From a snapshot (incompatible with the PiTR)
   - From a PiTR (incompatible with the snapshot)
 - It is mandatory to configure `snapshot_execution_config` even if you do not want to configure backup policies.
+- Every entry of `scheduled_retention_policies` is optional: a policy with only `daily` is valid.
+- Optional backup and protection settings (all default to `null`, which leaves the current Atlas value untouched):
+  - `cluster_pit_enabled`: continuous cloud backup (point-in-time restore). Its window is `snapshot_execution_config.restore_window_days`, which has no effect while PITR is off.
+  - `cluster_termination_protection_enabled`: blocks deleting the cluster (and with it its snapshots) until it is turned off.
+  - `backup_schedule_update_snapshots`: applies retention changes to existing snapshots too. When shortening retention, existing snapshots older than the new retention are deleted.
 
 ## Usage
 

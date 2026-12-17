@@ -6,6 +6,7 @@ resource "mongodbatlas_cloud_backup_schedule" "this" {
   reference_hour_of_day    = var.snapshot_execution_config.reference_hour_of_day
   reference_minute_of_hour = var.snapshot_execution_config.reference_minute_of_hour
   restore_window_days      = var.snapshot_execution_config.restore_window_days
+  update_snapshots         = var.backup_schedule_update_snapshots
 
   dynamic "policy_item_hourly" {
     for_each = var.scheduled_retention_policies.hourly != null ? [var.scheduled_retention_policies.hourly] : []
