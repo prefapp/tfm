@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/prefapp/tfm/compare/aws-waf-v0.4.0...aws-waf-v0.5.0) (2026-12-17)
+
+
+### Features
+
+* **aws-waf:** support label_match at the top level of rate_based scope-down statements ([#1525](https://github.com/prefapp/tfm/issues/1525)) ([f5ddbfd](https://github.com/prefapp/tfm/commit/f5ddbfd6893a690aa7e36b334227909f5cf70307))
+
 ## [0.4.0](https://github.com/prefapp/tfm/compare/aws-waf-v0.3.0...aws-waf-v0.4.0) (2026-12-17)
 
 
