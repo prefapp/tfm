@@ -4,7 +4,7 @@ For detailed examples, refer to the [module examples](https://github.com/prefapp
 
 - [Basic](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/basic) - Simple WAF with IP sets (whitelist/blacklist), CAPTCHA/Challenge config, and one AWS managed rule
 - [Intermediate](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/intermediate) - Multiple custom rules (byte_match, regex_match, ip_set_reference, regex_pattern_set_reference), managed rules, and CloudWatch logging with filters
-- [Complete](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/complete) - Full features including IP sets, regex patterns, custom response bodies, rate limiting, geo-blocking, and size constraints
+- [Complete](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/complete) - Full features including IP sets, regex patterns, custom response bodies, rate limiting (including an `and` scope-down), geo-blocking, and size constraints
 
 ## AWS Managed Rules Reference
 
@@ -88,6 +88,45 @@ The module supports the following statement types for custom rules:
 | `not` | Negate a statement |
 | `and` | Combine multiple statements with AND logic |
 | `or` | Combine multiple statements with OR logic |
+
+### Rate-based scope-down statements
+
+A `rate_based` rule can narrow the requests it counts with `scope_down_statement`. Set exactly one of:
+
+| Key | Description |
+|-----|-------------|
+| `geo_match`, `ip_set_reference`, `byte_match`, `label_match` | A single condition |
+| `not` | Negates one `geo_match`, `ip_set_reference`, `byte_match` or `label_match` |
+| `and` / `or` | `statements`: a list of 2 or more items. Each item sets exactly one of `geo_match`, `ip_set_reference`, `byte_match`, `label_match`, or a `not` wrapping one of those four |
+
+`label_match` takes `scope` (`LABEL` or `NAMESPACE`) and `key`. The rule that adds the label must have a lower `priority` than the `rate_based` rule; otherwise the label does not exist yet when the scope-down runs.
+
+Only one level of nesting is supported: an `and` inside an `or` (or the reverse) is not. The module rejects invalid shapes at `plan`.
+
+```hcl
+scope_down_statement = {
+  and = {
+    statements = [
+      { not = { byte_match = {
+        positional_constraint = "STARTS_WITH"
+        search_string         = "bearer example_live_"
+        field_to_match        = { single_header = { name = "authorization" } }
+        text_transformation   = [{ priority = 0, type = "LOWERCASE" }]
+      } } },
+      { not = { ip_set_reference = { ip_set_key = "trusted-monitoring" } } }
+    ]
+  }
+}
+```
+
+## Tests
+
+Plan-only tests with a mocked AWS provider live in `tests/`. They need Terraform >= 1.11 and no AWS credentials. Run them from the module directory:
+
+```bash
+terraform init -backend=false
+terraform test
+```
 
 ## Resources
 

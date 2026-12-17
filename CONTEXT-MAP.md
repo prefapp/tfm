@@ -124,6 +124,10 @@ is its own context.
 - [cloudamqp-cluster](./modules/cloudamqp-cluster/CONTEXT.md) — CloudAMQP instance
 - [cloudamqp-vpc](./modules/cloudamqp-vpc/CONTEXT.md) — CloudAMQP VPC and optional VPC connect
 
+### UptimeRobot
+
+- [uptimerobot](./modules/uptimerobot/CONTEXT.md) — Monitors, monitor groups, alert contacts, integrations, maintenance windows and public status pages of an UptimeRobot account (composite module)
+
 ### Testing
 
 - [dummy](./modules/dummy/CONTEXT.md) — Simulated latency and failures at plan/apply/destroy, for pipeline testing

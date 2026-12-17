@@ -14,9 +14,11 @@ resource "mongodbatlas_cluster" "this" {
       read_only_nodes = var.cluster_replication_specs_config_read_only_nodes
     }
   }
-  cloud_backup                 = var.cluster_cloud_backup
-  auto_scaling_disk_gb_enabled = var.cluster_auto_scaling_disk_gb_enabled
-  mongo_db_major_version       = var.cluster_mongo_db_major_version
+  cloud_backup                   = var.cluster_cloud_backup
+  pit_enabled                    = var.cluster_pit_enabled
+  termination_protection_enabled = var.cluster_termination_protection_enabled
+  auto_scaling_disk_gb_enabled   = var.cluster_auto_scaling_disk_gb_enabled
+  mongo_db_major_version         = var.cluster_mongo_db_major_version
   # Provider Settings "block"
   provider_name               = var.provider_name
   provider_disk_type_name     = var.cluster_provider_disk_type_name
@@ -30,7 +32,7 @@ resource "mongodbatlas_cluster" "this" {
     ]
   }
 }
-       
+
 # https://registry.terraform.io/providers/mongodb/mongodbatlas/1.23.0/docs/resources/cloud_backup_snapshot_restore_job
 resource "mongodbatlas_cloud_backup_snapshot_restore_job" "this_snapshot" {
   count        = var.create_cluster_from_snapshot ? 1 : 0

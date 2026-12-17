@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/prefapp/tfm/compare/mongodb-atlas-cluster-v0.4.0...mongodb-atlas-cluster-v0.5.0) (2026-12-16)
+
+
+### Features
+
+* **mongodb-atlas-cluster:** add PITR, termination protection and update_snapshots; allow omitting retention policies ([#1521](https://github.com/prefapp/tfm/issues/1521)) ([42c0181](https://github.com/prefapp/tfm/commit/42c0181c4fe3d3be8a160ea75f3ad15cf0936310))
+
 ## [0.4.0](https://github.com/prefapp/tfm/compare/mongodb-atlas-cluster-v0.3.1...mongodb-atlas-cluster-v0.4.0) (2025-11-13)
 
 
