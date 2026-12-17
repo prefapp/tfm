@@ -249,15 +249,15 @@ resource "aws_cloudfront_distribution" "example" {
 ## Requirements
 
 | Name | Version |
-| ---- | ------- |
+|------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.3 |
 
 ## Providers
 
 | Name | Version |
-| ---- | ------- |
-| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
+|------|---------|
+| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.3 |
 
 ## Modules
 
@@ -266,7 +266,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-| ---- | ---- |
+|------|------|
 | [aws_cloudwatch_log_group.waf](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
 | [aws_wafv2_ip_set.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/wafv2_ip_set) | resource |
 | [aws_wafv2_regex_pattern_set.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/wafv2_regex_pattern_set) | resource |
@@ -277,7 +277,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-| ---- | ----------- | ---- | ------- | :------: |
+|------|-------------|------|---------|:--------:|
 | <a name="input_association_resource_arns"></a> [association\_resource\_arns](#input\_association\_resource\_arns) | List of resource ARNs to associate with the WebACL.<br/>Supports ALB, API Gateway, AppSync, Cognito User Pool, App Runner, and Verified Access Instance ARNs.<br/>Note: For CLOUDFRONT scope, associations are managed through CloudFront distribution configuration, not this variable. | `list(string)` | `[]` | no |
 | <a name="input_aws_managed_rules"></a> [aws\_managed\_rules](#input\_aws\_managed\_rules) | List of AWS managed rule groups to include in the WebACL.<br/><br/>Note: To exclude a rule from the managed rule group, use rule\_action\_overrides with "count" action.<br/>The excluded\_rules parameter was deprecated in AWS Provider v5.x.<br/><br/>Example:<br/>[<br/>  {<br/>    name            = "AWSManagedRulesCommonRuleSet"<br/>    priority        = 10<br/>    override\_action = "none"<br/>    rule\_action\_overrides = {<br/>      "SizeRestrictions\_BODY" = "count"  # Effectively excludes this rule<br/>      "GenericRFI\_BODY"       = "count"  # Effectively excludes this rule<br/>    }<br/>  },<br/>  {<br/>    name            = "AWSManagedRulesKnownBadInputsRuleSet"<br/>    priority        = 20<br/>    override\_action = "none"<br/>  }<br/>]<br/><br/>rule\_name (optional) overrides the default rule name "<vendor\_name>-<name>", so the<br/>same managed rule group can be added twice (e.g. once in count for a subset of traffic<br/>and once enforced for the rest).<br/><br/>scope\_down\_statement supports geo\_match, ip\_set\_reference, byte\_match and not<br/>(wrapping geo\_match, ip\_set\_reference or byte\_match). Example, enforce everywhere<br/>except one host:<br/>  scope\_down\_statement = {<br/>    not = {<br/>      byte\_match = {<br/>        positional\_constraint = "EXACTLY"<br/>        search\_string         = "api.example.com"<br/>        field\_to\_match        = { single\_header = { name = "host" } }<br/>        text\_transformation   = [{ priority = 0, type = "LOWERCASE" }]<br/>      }<br/>    }<br/>  } | <pre>list(object({<br/>    name                  = string<br/>    vendor_name           = optional(string, "AWS")<br/>    priority              = number<br/>    override_action       = optional(string, "none")<br/>    rule_action_overrides = optional(map(string), {})<br/>    version               = optional(string, null)<br/>    scope_down_statement = optional(object({<br/>      geo_match = optional(object({ country_codes = list(string) }))<br/>      ip_set_reference = optional(object({<br/>        ip_set_key = optional(string)<br/>        ip_set_arn = optional(string)<br/>      }))<br/>      byte_match = optional(object({<br/>        positional_constraint = string<br/>        search_string         = string<br/>        field_to_match = object({<br/>          uri_path      = optional(object({}))<br/>          query_string  = optional(object({}))<br/>          single_header = optional(object({ name = string }))<br/>        })<br/>        text_transformation = list(object({<br/>          priority = number<br/>          type     = string<br/>        }))<br/>      }))<br/>      not = optional(object({<br/>        geo_match = optional(object({ country_codes = list(string) }))<br/>        ip_set_reference = optional(object({<br/>          ip_set_key = optional(string)<br/>          ip_set_arn = optional(string)<br/>        }))<br/>        byte_match = optional(object({<br/>          positional_constraint = string<br/>          search_string         = string<br/>          field_to_match = object({<br/>            uri_path      = optional(object({}))<br/>            query_string  = optional(object({}))<br/>            single_header = optional(object({ name = string }))<br/>          })<br/>          text_transformation = list(object({<br/>            priority = number<br/>            type     = string<br/>          }))<br/>        }))<br/>      }))<br/>    }), null)<br/>    rule_name = optional(string, null)<br/>  }))</pre> | `[]` | no |
 | <a name="input_captcha_config"></a> [captcha\_config](#input\_captcha\_config) | CAPTCHA configuration for the WebACL.<br/>Example:<br/>{<br/>  immunity\_time\_property = {<br/>    immunity\_time = 300<br/>  }<br/>} | <pre>object({<br/>    immunity_time_property = optional(object({<br/>      immunity_time = number<br/>    }), null)<br/>  })</pre> | `null` | no |
@@ -301,7 +301,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-| ---- | ----------- |
+|------|-------------|
 | <a name="output_association_ids"></a> [association\_ids](#output\_association\_ids) | Map of associated resource ARNs to their association IDs |
 | <a name="output_cloudwatch_log_group_arn"></a> [cloudwatch\_log\_group\_arn](#output\_cloudwatch\_log\_group\_arn) | The ARN of the CloudWatch Log Group created for WAF logging (if auto-created) |
 | <a name="output_cloudwatch_log_group_name"></a> [cloudwatch\_log\_group\_name](#output\_cloudwatch\_log\_group\_name) | The name of the CloudWatch Log Group created for WAF logging (if auto-created) |
