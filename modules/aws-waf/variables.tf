@@ -317,9 +317,12 @@ variable "custom_rules" {
     ]
 
     rate_based scope_down_statement:
-    Set exactly one of geo_match, ip_set_reference, byte_match, not, and, or.
-    - geo_match / ip_set_reference / byte_match: a single condition.
-    - not: wraps exactly one of geo_match, ip_set_reference or byte_match.
+    Set exactly one of geo_match, ip_set_reference, byte_match, label_match, not, and, or.
+    - geo_match / ip_set_reference / byte_match / label_match: a single condition.
+    - not: wraps exactly one of geo_match, ip_set_reference, byte_match or label_match.
+    - label_match ({ scope = "LABEL"|"NAMESPACE", key = "..." }) needs the rule that adds the
+      label to have a lower priority than the rate_based rule; otherwise the label does not
+      exist yet when the scope-down runs.
     - and / or: `statements` is a list of 2 or more items. Each item sets exactly one of
       geo_match, ip_set_reference, byte_match, label_match, or a not wrapping exactly one
       of those four. Deeper nesting (and/or inside and/or) is not supported.
@@ -360,11 +363,11 @@ variable "custom_rules" {
   validation {
     condition = alltrue([
       for rule in var.custom_rules : length([
-        for kind in ["geo_match", "ip_set_reference", "byte_match", "not", "and", "or"] :
+        for kind in ["geo_match", "ip_set_reference", "byte_match", "label_match", "not", "and", "or"] :
         kind if try(rule.statement.rate_based.scope_down_statement[kind], null) != null
       ]) <= 1
     ])
-    error_message = "A rate_based scope_down_statement must set only one of geo_match, ip_set_reference, byte_match, not, and, or."
+    error_message = "A rate_based scope_down_statement must set only one of geo_match, ip_set_reference, byte_match, label_match, not, and, or."
   }
 
   validation {
@@ -405,6 +408,17 @@ variable "custom_rules" {
       ]
     ]))
     error_message = "A 'not' inside a rate_based scope_down_statement 'and'/'or' must wrap exactly one of geo_match, ip_set_reference, byte_match, label_match."
+  }
+
+  validation {
+    condition = alltrue([
+      for rule in var.custom_rules :
+      try(rule.statement.rate_based.scope_down_statement.not, null) == null || length([
+        for kind in ["geo_match", "ip_set_reference", "byte_match", "label_match"] :
+        kind if try(rule.statement.rate_based.scope_down_statement.not[kind], null) != null
+      ]) == 1
+    ])
+    error_message = "A top-level 'not' in a rate_based scope_down_statement must wrap exactly one of geo_match, ip_set_reference, byte_match, label_match."
   }
 }
 

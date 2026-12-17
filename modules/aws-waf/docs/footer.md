@@ -95,9 +95,11 @@ A `rate_based` rule can narrow the requests it counts with `scope_down_statement
 
 | Key | Description |
 |-----|-------------|
-| `geo_match`, `ip_set_reference`, `byte_match` | A single condition |
-| `not` | Negates one `geo_match`, `ip_set_reference` or `byte_match` |
+| `geo_match`, `ip_set_reference`, `byte_match`, `label_match` | A single condition |
+| `not` | Negates one `geo_match`, `ip_set_reference`, `byte_match` or `label_match` |
 | `and` / `or` | `statements`: a list of 2 or more items. Each item sets exactly one of `geo_match`, `ip_set_reference`, `byte_match`, `label_match`, or a `not` wrapping one of those four |
+
+`label_match` takes `scope` (`LABEL` or `NAMESPACE`) and `key`. The rule that adds the label must have a lower `priority` than the `rate_based` rule; otherwise the label does not exist yet when the scope-down runs.
 
 Only one level of nesting is supported: an `and` inside an `or` (or the reverse) is not. The module rejects invalid shapes at `plan`.
 
