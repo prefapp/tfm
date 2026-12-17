@@ -45,3 +45,17 @@ module "test" {
     ]
   }
 }
+
+# Values needed to build an immutable OIDC trust policy (for example an AWS IAM role).
+# Append the ref segment yourself, e.g. "${...}:ref:refs/heads/main" or "${...}:*".
+output "oidc_subject_claim_prefix" {
+  value = module.test.oidc_subject_claim_prefix
+}
+
+output "repository_database_id" {
+  value = module.test.repository_database_id
+}
+
+output "org_id" {
+  value = module.test.org_id
+}

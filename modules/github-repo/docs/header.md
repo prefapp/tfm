@@ -13,6 +13,7 @@ It is designed for Prefapp's Internal Developer Platform and automated repositor
 - **Default branch management**: Set or rename the default branch. Requires `autoInit = true` (so the initial branch exists) or a pre-existing branch in the repository.
 - **Issue label management**: Create and manage repository issue labels with name, description, and hex color.
 - **Legacy branch protections**: Manage per-branch protection rules (required reviewers, status checks, signed commits, admin enforcement) via the `branch_protections` field.
+- **Immutable OIDC subject claim outputs**: Exposes the numeric repository and owner-organization IDs plus a ready-made `oidc_subject_claim_prefix`, so cloud trust policies (AWS, Azure, GCP, Vault) need no out-of-band ID lookups.
 - **JSON-native**: Perfect for programmatic generation from external systems.
 - **Full validation**: Enforces required fields and valid values at plan time.
 - **Clean outputs**: Every important value exposed as a separate output.
@@ -169,3 +170,45 @@ module "repository" {
   }
 }
 ```
+
+### Consuming the immutable OIDC subject claim
+
+Repositories created on github.com since 2026-07-15 emit their Actions OIDC token with an **immutable** `sub` claim that embeds the numeric owner and repository IDs:
+
+```text
+# Legacy (mutable) format
+repo:octo-org/octo-repo:ref:refs/heads/main
+
+# Immutable format
+repo:octo-org@123456/octo-repo@456789:ref:refs/heads/main
+```
+
+The `oidc_subject_claim_prefix` output returns `repo:<org_name>@<org_id>/<repo_name>@<repo_id>` with no ref segment; append `:ref:refs/heads/main`, `:environment:production` or `:*` in the trust policy. The IDs are numeric database IDs, not GraphQL node IDs (`repository_node_id`, `org_node_id`), which must not be used to build the `sub` claim.
+
+```hcl
+module "repo" {
+  source = "git::https://github.com/prefapp/tfm.git//modules/github-repo"
+  config = var.config
+}
+
+data "aws_iam_policy_document" "gha_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "token.actions.githubusercontent.com:sub"
+      values = [
+        "${module.repo.oidc_subject_claim_prefix}:ref:refs/heads/main",
+      ]
+    }
+  }
+}
+```
+
+The owner organization is resolved with `data.github_organization`, which needs a token with `read:org`. Set `config.lookup_organization = false` when the owner is a personal account or the token lacks that scope: `org_id`, `org_node_id` and `oidc_subject_claim_prefix` are then `null`, while `org_name` still resolves from `repository_full_name`.
+
+> `repository_id` is the Terraform resource ID, which for this provider is the repository **name**. It is unchanged for backward compatibility; use `repository_database_id` for the numeric ID.

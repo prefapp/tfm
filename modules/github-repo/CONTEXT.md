@@ -25,5 +25,12 @@ Two different ways to grant access: `teams` binds a numeric `teamId` to a permis
 **OIDC subject claim template**:
 `oidc_subject_claim_customization_template` — how this repository's Actions OIDC tokens shape their `sub` claim. `useDefault` keeps GitHub's standard format; `includeClaimKeys` replaces it.
 
+**OIDC subject claim prefix**:
+The immutable form of the `repo` segment of the Actions OIDC `sub` claim: `repo:<org_name>@<org_id>/<repo_name>@<repo_id>`. It is built from numeric database IDs, never GraphQL node IDs, and has no ref segment; trust policies append their own.
+_Avoid_: `repository_id` (that is the repository name)
+
+**lookup_organization**:
+`config.lookup_organization`. Whether the module resolves its owner organization, which is what the prefix needs. Off for personal-account owners.
+
 **seeded file**:
 A `config.files` entry. `overwriteOnCreate` decides whether existing content at that path may be clobbered.

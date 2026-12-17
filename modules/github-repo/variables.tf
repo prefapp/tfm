@@ -42,6 +42,8 @@ variable "config" {
       includeClaimKeys = optional(list(string), [])
     }), null)
 
+    lookup_organization = optional(bool, true)
+
     teams = optional(list(object({
       teamId     = number # Use numeric team ID to remain stable if team slugs change
       permission = string

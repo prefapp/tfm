@@ -57,6 +57,17 @@ resource "github_repository" "this" {
   }
 }
 
+# Resolve the owner organization from the repository's own full_name, so no extra input
+# is needed. Used to build the immutable OIDC subject claim (owner ID + repository ID).
+locals {
+  owner_name = split("/", github_repository.this.full_name)[0]
+}
+
+data "github_organization" "this" {
+  count = var.config.lookup_organization ? 1 : 0
+  name  = local.owner_name
+}
+
 # Set the default branch
 resource "github_branch_default" "this" {
   repository = github_repository.this.name
