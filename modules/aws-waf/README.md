@@ -284,7 +284,7 @@ No modules.
 | <a name="input_challenge_config"></a> [challenge\_config](#input\_challenge\_config) | Challenge configuration for the WebACL.<br/>Example:<br/>{<br/>  immunity\_time\_property = {<br/>    immunity\_time = 300<br/>  }<br/>} | <pre>object({<br/>    immunity_time_property = optional(object({<br/>      immunity_time = number<br/>    }), null)<br/>  })</pre> | `null` | no |
 | <a name="input_cloudwatch_metrics_enabled"></a> [cloudwatch\_metrics\_enabled](#input\_cloudwatch\_metrics\_enabled) | Whether CloudWatch metrics are enabled for the WebACL | `bool` | `true` | no |
 | <a name="input_custom_response_bodies"></a> [custom\_response\_bodies](#input\_custom\_response\_bodies) | Map of custom response bodies for the WebACL. Each key is the response body key to reference in rules.<br/>Example:<br/>{<br/>  "blocked" = {<br/>    content      = "<html><body><h1>Access Denied</h1></body></html>"<br/>    content\_type = "TEXT\_HTML"<br/>  }<br/>} | <pre>map(object({<br/>    content      = string<br/>    content_type = string # TEXT_PLAIN, TEXT_HTML, APPLICATION_JSON<br/>  }))</pre> | `{}` | no |
-| <a name="input_custom_rules"></a> [custom\_rules](#input\_custom\_rules) | List of custom rules to include in the WebACL. Supports various statement types.<br/><br/>Supported statement types:<br/>- ip\_set\_reference: Reference an IP set (use ip\_set\_key for module-created sets or ip\_set\_arn for external)<br/>- geo\_match: Match requests by country codes<br/>- rate\_based: Rate limiting rules<br/>- regex\_pattern\_set\_reference: Match against regex patterns<br/>- byte\_match: Match specific byte sequences<br/>- size\_constraint: Match request size<br/>- label\_match: Match labels from other rules<br/>- not/and/or: Compound statements<br/><br/>Example:<br/>[<br/>  {<br/>    name     = "block-bad-ips"<br/>    priority = 1<br/>    action   = "block"<br/>    statement = {<br/>      ip\_set\_reference = {<br/>        ip\_set\_key = "blocked-ips"<br/>      }<br/>    }<br/>  },<br/>  {<br/>    name     = "rate-limit"<br/>    priority = 5<br/>    action   = "block"<br/>    statement = {<br/>      rate\_based = {<br/>        limit              = 2000<br/>        aggregate\_key\_type = "IP"<br/>      }<br/>    }<br/>  }<br/>] | `any` | `[]` | no |
+| <a name="input_custom_rules"></a> [custom\_rules](#input\_custom\_rules) | List of custom rules to include in the WebACL. Supports various statement types.<br/><br/>Supported statement types:<br/>- ip\_set\_reference: Reference an IP set (use ip\_set\_key for module-created sets or ip\_set\_arn for external)<br/>- geo\_match: Match requests by country codes<br/>- rate\_based: Rate limiting rules<br/>- regex\_pattern\_set\_reference: Match against regex patterns<br/>- byte\_match: Match specific byte sequences<br/>- size\_constraint: Match request size<br/>- label\_match: Match labels from other rules<br/>- not/and/or: Compound statements<br/><br/>Example:<br/>[<br/>  {<br/>    name     = "block-bad-ips"<br/>    priority = 1<br/>    action   = "block"<br/>    statement = {<br/>      ip\_set\_reference = {<br/>        ip\_set\_key = "blocked-ips"<br/>      }<br/>    }<br/>  },<br/>  {<br/>    name     = "rate-limit"<br/>    priority = 5<br/>    action   = "block"<br/>    statement = {<br/>      rate\_based = {<br/>        limit              = 2000<br/>        aggregate\_key\_type = "IP"<br/>      }<br/>    }<br/>  }<br/>]<br/><br/>rate\_based scope\_down\_statement:<br/>Set exactly one of geo\_match, ip\_set\_reference, byte\_match, not, and, or.<br/>- geo\_match / ip\_set\_reference / byte\_match: a single condition.<br/>- not: wraps exactly one of geo\_match, ip\_set\_reference or byte\_match.<br/>- and / or: `statements` is a list of 2 or more items. Each item sets exactly one of<br/>  geo\_match, ip\_set\_reference, byte\_match, label\_match, or a not wrapping exactly one<br/>  of those four. Deeper nesting (and/or inside and/or) is not supported.<br/><br/>Example (per-IP limit that skips authenticated API clients and a trusted IP set):<br/>{<br/>  name     = "rate-limit-per-ip"<br/>  priority = 20<br/>  action   = "block"<br/>  statement = {<br/>    rate\_based = {<br/>      limit              = 2000<br/>      aggregate\_key\_type = "IP"<br/>      scope\_down\_statement = {<br/>        and = {<br/>          statements = [<br/>            {<br/>              not = {<br/>                byte\_match = {<br/>                  positional\_constraint = "STARTS\_WITH"<br/>                  search\_string         = "bearer example\_live\_"<br/>                  field\_to\_match        = { single\_header = { name = "authorization" } }<br/>                  text\_transformation   = [{ priority = 0, type = "LOWERCASE" }]<br/>                }<br/>              }<br/>            },<br/>            { not = { ip\_set\_reference = { ip\_set\_key = "trusted-monitoring" } } }<br/>          ]<br/>        }<br/>      }<br/>    }<br/>  }<br/>} | `any` | `[]` | no |
 | <a name="input_default_action"></a> [default\_action](#input\_default\_action) | Default action for the WebACL. Valid values are 'allow' or 'block' | `string` | `"allow"` | no |
 | <a name="input_description"></a> [description](#input\_description) | Description of the WebACL | `string` | `""` | no |
 | <a name="input_ip_sets"></a> [ip\_sets](#input\_ip\_sets) | Map of IP sets to create. Each key is the IP set name.<br/>Example:<br/>{<br/>  "allowed-ips" = {<br/>    description        = "Allowed IP addresses"<br/>    ip\_address\_version = "IPV4"<br/>    addresses          = ["10.0.0.0/8", "192.168.1.0/24"]<br/>  }<br/>  "blocked-ips-v6" = {<br/>    description        = "Blocked IPv6 addresses"<br/>    ip\_address\_version = "IPV6"<br/>    addresses          = ["2001:db8::/32"]<br/>  }<br/>} | <pre>map(object({<br/>    description        = optional(string, "")<br/>    ip_address_version = optional(string, "IPV4")<br/>    addresses          = list(string)<br/>  }))</pre> | `{}` | no |
@@ -321,7 +321,7 @@ For detailed examples, refer to the [module examples](https://github.com/prefapp
 
 - [Basic](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/basic) - Simple WAF with IP sets (whitelist/blacklist), CAPTCHA/Challenge config, and one AWS managed rule
 - [Intermediate](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/intermediate) - Multiple custom rules (byte\_match, regex\_match, ip\_set\_reference, regex\_pattern\_set\_reference), managed rules, and CloudWatch logging with filters
-- [Complete](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/complete) - Full features including IP sets, regex patterns, custom response bodies, rate limiting, geo-blocking, and size constraints
+- [Complete](https://github.com/prefapp/tfm/tree/main/modules/aws-waf/_examples/complete) - Full features including IP sets, regex patterns, custom response bodies, rate limiting (including an `and` scope-down), geo-blocking, and size constraints
 
 ## AWS Managed Rules Reference
 
@@ -405,6 +405,43 @@ The module supports the following statement types for custom rules:
 | `not` | Negate a statement |
 | `and` | Combine multiple statements with AND logic |
 | `or` | Combine multiple statements with OR logic |
+
+### Rate-based scope-down statements
+
+A `rate_based` rule can narrow the requests it counts with `scope_down_statement`. Set exactly one of:
+
+| Key | Description |
+|-----|-------------|
+| `geo_match`, `ip_set_reference`, `byte_match` | A single condition |
+| `not` | Negates one `geo_match`, `ip_set_reference` or `byte_match` |
+| `and` / `or` | `statements`: a list of 2 or more items. Each item sets exactly one of `geo_match`, `ip_set_reference`, `byte_match`, `label_match`, or a `not` wrapping one of those four |
+
+Only one level of nesting is supported: an `and` inside an `or` (or the reverse) is not. The module rejects invalid shapes at `plan`.
+
+```hcl
+scope_down_statement = {
+  and = {
+    statements = [
+      { not = { byte_match = {
+        positional_constraint = "STARTS_WITH"
+        search_string         = "bearer example_live_"
+        field_to_match        = { single_header = { name = "authorization" } }
+        text_transformation   = [{ priority = 0, type = "LOWERCASE" }]
+      } } },
+      { not = { ip_set_reference = { ip_set_key = "trusted-monitoring" } } }
+    ]
+  }
+}
+```
+
+## Tests
+
+Plan-only tests with a mocked AWS provider live in `tests/`. They need Terraform >= 1.11 and no AWS credentials. Run them from the module directory:
+
+```bash
+terraform init -backend=false
+terraform test
+```
 
 ## Resources
 

@@ -21,6 +21,11 @@ module "waf" {
       ip_address_version = "IPV4"
       addresses          = ["203.0.113.0/24", "198.51.100.0/24"]
     }
+    "trusted-monitoring" = {
+      description        = "Internal monitoring hosts excluded from the per-IP rate limit"
+      ip_address_version = "IPV4"
+      addresses          = ["192.0.2.10/32"]
+    }
   }
 
   regex_pattern_sets = {
@@ -127,6 +132,48 @@ module "waf" {
           limit                 = 2000
           aggregate_key_type    = "IP"
           evaluation_window_sec = 300
+        }
+      }
+    },
+    {
+      # Stricter per-IP limit that skips authenticated API clients and the monitoring hosts.
+      name     = "rate-limit-per-ip-anonymous"
+      priority = 6
+      action   = "block"
+      action_block_custom_response = {
+        response_code = 429
+        response_headers = [
+          {
+            name  = "Retry-After"
+            value = "300"
+          }
+        ]
+      }
+      statement = {
+        rate_based = {
+          limit              = 500
+          aggregate_key_type = "IP"
+          scope_down_statement = {
+            and = {
+              statements = [
+                {
+                  not = {
+                    byte_match = {
+                      positional_constraint = "STARTS_WITH"
+                      search_string         = "bearer example_live_"
+                      field_to_match        = { single_header = { name = "authorization" } }
+                      text_transformation   = [{ priority = 0, type = "LOWERCASE" }]
+                    }
+                  }
+                },
+                {
+                  not = {
+                    ip_set_reference = { ip_set_key = "trusted-monitoring" }
+                  }
+                }
+              ]
+            }
+          }
         }
       }
     },
