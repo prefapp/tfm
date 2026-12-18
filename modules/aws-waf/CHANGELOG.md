@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/prefapp/tfm/compare/aws-waf-v0.5.0...aws-waf-v0.5.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **aws-waf:** remove tests from module package (OpenTofu incompatible) ([#1528](https://github.com/prefapp/tfm/issues/1528)) ([11abb87](https://github.com/prefapp/tfm/commit/11abb876f03b423029199c554f21f7ef38df0ab3))
+
 ## [0.5.0](https://github.com/prefapp/tfm/compare/aws-waf-v0.4.0...aws-waf-v0.5.0) (2026-12-17)
 
 
