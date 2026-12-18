@@ -436,15 +436,6 @@ scope_down_statement = {
 }
 ```
 
-## Tests
-
-Plan-only tests with a mocked AWS provider live in `tests/`. They need Terraform >= 1.11 and no AWS credentials. Run them from the module directory:
-
-```bash
-terraform init -backend=false
-terraform test
-```
-
 ## Resources
 
 - **AWS WAFv2 Documentation**: [https://docs.aws.amazon.com/waf/latest/developerguide/](https://docs.aws.amazon.com/waf/latest/developerguide/)
