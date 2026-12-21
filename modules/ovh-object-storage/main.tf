@@ -1,0 +1,116 @@
+resource "ovh_cloud_project_user" "user" {
+  for_each = var.users
+
+  service_name = local.service_name
+  description  = coalesce(each.value.description, "S3 user ${each.key}")
+  role_names   = ["objectstore_operator"]
+
+  lifecycle {
+    precondition {
+      condition     = local.service_name != null
+      error_message = "Could not find exactly one OVHcloud Public Cloud project. Check project_id or project_name; project_id takes precedence."
+    }
+
+    precondition {
+      condition     = length(local.user_regions[each.key]) == 1
+      error_message = "All buckets of one user must be in the same region, so a single endpoint can be published."
+    }
+  }
+}
+
+resource "ovh_cloud_storage_object_bucket" "bucket" {
+  for_each = var.buckets
+
+  service_name = local.service_name
+  name         = local.bucket_names[each.key]
+  region       = each.value.region
+  tags         = each.value.tags
+
+  encryption = {
+    algorithm = each.value.encryption
+  }
+
+  versioning = {
+    status = each.value.versioning ? "ENABLED" : "DISABLED"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.service_name != null
+      error_message = "Could not find exactly one OVHcloud Public Cloud project. Check project_id or project_name; project_id takes precedence."
+    }
+  }
+}
+
+resource "ovh_cloud_storage_object_bucket_lifecycle" "lifecycle" {
+  for_each = local.buckets_with_lifecycle
+
+  service_name = local.service_name
+  bucket_id    = ovh_cloud_storage_object_bucket.bucket[each.key].id
+
+  rules = [
+    for r in each.value.lifecycle_rules : {
+      id     = r.id
+      status = r.status
+      filter = r.filter == null ? null : {
+        prefix = r.filter.prefix
+        tags   = r.filter.tags
+      }
+      expiration = (r.expiration_days == null && r.expired_object_delete_marker_only == null) ? null : {
+        days                         = r.expiration_days
+        expired_object_delete_marker = r.expired_object_delete_marker_only
+      }
+      noncurrent_version_expiration = r.noncurrent_expiration_days == null ? null : {
+        noncurrent_days           = r.noncurrent_expiration_days
+        newer_noncurrent_versions = r.noncurrent_versions_to_keep
+      }
+      abort_incomplete_multipart_upload = r.abort_incomplete_multipart_days == null ? null : {
+        days_after_initiation = r.abort_incomplete_multipart_days
+      }
+    }
+  ]
+}
+
+resource "ovh_cloud_project_user_s3_credential" "credential" {
+  for_each = var.users
+
+  service_name = local.service_name
+  user_id      = ovh_cloud_project_user.user[each.key].id
+}
+
+resource "ovh_cloud_project_user_s3_policy" "policy" {
+  for_each = var.users
+
+  service_name = local.service_name
+  user_id      = ovh_cloud_project_user.user[each.key].id
+  policy       = jsonencode(local.user_policies[each.key])
+
+  depends_on = [ovh_cloud_storage_object_bucket.bucket]
+}
+
+resource "ovh_okms_secret" "credential" {
+  for_each = var.users
+
+  okms_id = data.ovh_okms_resource.kms.id
+  path    = "${var.secret_path_prefix}/${each.key}"
+
+  metadata = {
+    max_versions             = 10
+    deactivate_version_after = "0s"
+    custom_metadata = merge(var.secret_custom_metadata, {
+      managed_by = "ovh-object-storage"
+      user       = each.key
+      type       = "s3-credential"
+    })
+  }
+
+  version = {
+    data = jsonencode({
+      access_key_id     = ovh_cloud_project_user_s3_credential.credential[each.key].access_key_id
+      secret_access_key = ovh_cloud_project_user_s3_credential.credential[each.key].secret_access_key
+      region            = local.user_regions[each.key][0]
+      endpoint          = "https://s3.${lower(local.user_regions[each.key][0])}.io.cloud.ovh.net"
+      buckets           = [for bkey in sort(keys(each.value.buckets)) : local.bucket_names[bkey]]
+    })
+  }
+}

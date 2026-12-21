@@ -229,6 +229,9 @@
         "modules/ovh-container-registry": {
             "package-name": "ovh-container-registry"
         },
+        "modules/ovh-object-storage": {
+            "package-name": "ovh-object-storage"
+        },
         "modules/ovh-mysql": {
             "package-name": "ovh-mysql"
         },
