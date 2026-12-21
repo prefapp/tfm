@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/prefapp/tfm/compare/aws-waf-v0.5.1...aws-waf-v0.5.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **aws-waf:** restore scope-down tests as OpenTofu tests ([#1532](https://github.com/prefapp/tfm/issues/1532)) ([fa14bd5](https://github.com/prefapp/tfm/commit/fa14bd50235df25a90b0f24301e8d7afb16621fd))
+
 ## [0.5.1](https://github.com/prefapp/tfm/compare/aws-waf-v0.5.0...aws-waf-v0.5.1) (2026-12-18)
 
 
