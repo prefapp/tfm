@@ -119,6 +119,18 @@ scope_down_statement = {
 }
 ```
 
+## Tests
+
+Tests with a mocked AWS provider live in `tests/`. They need no AWS credentials and run with both Terraform and OpenTofu. Run them from the module directory:
+
+```bash
+terraform init -backend=false
+terraform test
+# or
+tofu init -backend=false
+tofu test
+```
+
 ## Resources
 
 - **AWS WAFv2 Documentation**: [https://docs.aws.amazon.com/waf/latest/developerguide/](https://docs.aws.amazon.com/waf/latest/developerguide/)
