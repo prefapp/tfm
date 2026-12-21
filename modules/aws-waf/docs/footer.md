@@ -121,15 +121,14 @@ scope_down_statement = {
 
 ## Tests
 
-Tests with a mocked AWS provider live in `tests/`. They need no AWS credentials and run with both Terraform and OpenTofu. Run them from the module directory:
+Plan-only tests with a mocked AWS provider live in `tests/scope_down.tofutest.hcl`. They need OpenTofu >= 1.10 and no AWS credentials. Run them from the module directory:
 
 ```bash
-terraform init -backend=false
-terraform test
-# or
 tofu init -backend=false
 tofu test
 ```
+
+Terraform ignores `.tofutest.hcl` files, so `terraform test` runs nothing here.
 
 ## Resources
 

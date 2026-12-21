@@ -1,9 +1,11 @@
-# Tests for rate_based scope_down_statement rendering and validation.
-# Run from the module directory: terraform init && terraform test  (or: tofu init && tofu test)
-# Works with both Terraform and OpenTofu: it does not use `override_during` (unsupported by OpenTofu).
-# The AWS provider is mocked, so no credentials are needed. Runs that assert the
-# IP set ARN use `command = apply` (against the mock) because the ARN is unknown at plan time.
+# Plan-only tests for rate_based scope_down_statement rendering and validation.
+# Run from the module directory: tofu init -backend=false && tofu test
+# Requires OpenTofu >= 1.10: it applies mock values during plan without override_during.
+# Do not add override_during (OpenTofu rejects it at init) and do not rename this
+# file to .tftest.hcl (Terraform needs override_during to evaluate the ARN asserts).
+
 mock_provider "aws" {
+
   mock_resource "aws_wafv2_ip_set" {
     defaults = {
       arn = "arn:aws:wafv2:eu-west-1:123456789012:regional/ipset/trusted-monitoring/mock"
@@ -23,7 +25,7 @@ variables {
 }
 
 run "and_with_not_byte_match_and_not_ip_set" {
-  command = apply
+  command = plan
 
   variables {
     custom_rules = [
@@ -98,7 +100,7 @@ run "and_with_not_byte_match_and_not_ip_set" {
 }
 
 run "or_with_direct_leaves" {
-  command = apply
+  command = plan
 
   variables {
     custom_rules = [
@@ -208,7 +210,7 @@ run "not_leaves_inside_or" {
 }
 
 run "existing_single_condition_forms_unchanged" {
-  command = apply
+  command = plan
 
   variables {
     custom_rules = [
