@@ -436,6 +436,17 @@ scope_down_statement = {
 }
 ```
 
+## Tests
+
+Plan-only tests with a mocked AWS provider live in `tests/scope_down.tofutest.hcl`. They need OpenTofu >= 1.10 and no AWS credentials. Run them from the module directory:
+
+```bash
+tofu init -backend=false
+tofu test
+```
+
+Terraform ignores `.tofutest.hcl` files, so `terraform test` runs nothing here.
+
 ## Resources
 
 - **AWS WAFv2 Documentation**: [https://docs.aws.amazon.com/waf/latest/developerguide/](https://docs.aws.amazon.com/waf/latest/developerguide/)
