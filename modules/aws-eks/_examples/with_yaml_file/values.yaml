@@ -4,6 +4,9 @@ subnet_ids: ["subnet-XXXXXXXXXXXXXXXXX", "subnet-XXXXXXXXXXXXXXXXX"]
 # Eks cluster config
 cluster_endpoint_private_access: true
 cluster_endpoint_public_access: true
+# Only these egress addresses can reach the public endpoint.
+# cluster_endpoint_public_access_cidrs:
+#   - "203.0.113.10/32"   # NAT gateway of the management VPC
 cluster_security_group_id: sg-XXXXXXXXXXXXXXXXX
 cluster_iam_role_arn: "arn:aws:iam::XXXXXXXXXXXX:role/kubernetes-my-org-pro-cluster-XXXXXXXXXXXXXXXXXXXXXXXX"
 create_cluster_iam_role: false

@@ -48,6 +48,21 @@ argocd_admin_role_tags = {
 }
 ```
 
+### Public endpoint allowlist
+
+`cluster_endpoint_public_access_cidrs` restricts which IPv4 CIDR blocks can reach the **public** API endpoint. The default (`["0.0.0.0/0"]`) keeps the previous behaviour.
+
+- It only affects the public endpoint; the private endpoint is not filtered by it.
+- Keep `cluster_endpoint_private_access = true` when restricting, so nodes and in-VPC clients use the private endpoint. Restricting with the private endpoint disabled produces a warning.
+- The list is replaced as a whole on every apply, so manual changes (for example with `aws eks update-cluster-config`) are reverted.
+- Changing the list is an in-place update of the cluster (`EndpointAccessUpdate`), not a replacement. In tests on a small cluster it took between 45 seconds and 1 minute 16 seconds, with the cluster in `UPDATING` for roughly the first minute. Clients on the public endpoint can lose access while the new list is applied, and that happens before `describe-cluster` shows the new list. Clients on the private endpoint were not interrupted in those tests. Durations are indicative and may vary.
+
+```hcl
+cluster_endpoint_private_access      = true
+cluster_endpoint_public_access       = true
+cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"] # NAT gateway of the management VPC
+```
+
 ### Karpenter IAM
 
 When `enable_karpenter = true`, the module uses the `terraform-aws-modules/eks/aws//modules/karpenter` submodule to create two IAM roles:
@@ -137,6 +152,7 @@ The module is organized with the following directory and file structure:
 .
 ├── addons_locals.tf
 ├── checks_addons.tf
+├── checks_endpoint.tf
 ├── data.tf
 ├── _examples
 │   ├── with_import
@@ -152,12 +168,14 @@ The module is organized with the following directory and file structure:
 ├── outputs.tf
 ├── providers.tf
 ├── README.md
+├── tests
 ├── variables.tf
 └── versions.tf
 ```
 
 - **`addons_locals.tf`**: Configuration file for local variables related to addons.
 - **`checks_addons.tf`**: Configuration file for checking and validating addons.
+- **`checks_endpoint.tf`**: Check that warns when the public endpoint is restricted while the private endpoint is disabled.
 - **`data.tf`**: Data source definitions for retrieving existing information from the infrastructure.
 - **`eks_prefix_delegation.tf`**: Configuration file for prefix delegation in EKS.
 - **`_examples`**: Directory containing examples of module usage.
@@ -173,6 +191,7 @@ The module is organized with the following directory and file structure:
 - **`main.tf`**: Main Terraform configuration file where the primary resources and modules are defined.
 - **`outputs.tf`**: Configuration file for defining Terraform outputs.
 - **`providers.tf`**: Configuration file specifying Terraform providers and associated configurations.
+- **`tests/`**: Offline tests (`terraform test` or `tofu test`, with mocked providers) for the public endpoint allowlist. Run them from the module directory after `terraform init -backend=false`.
 - **`variables.tf`**: Configuration file containing variable definitions used in `main.tf` and modules.
 - **`versions.tf`**: Configuration file specifying required Terraform and provider versions.
 - **`README.md`**: Project documentation containing information on module usage, prerequisites, and a directory structure overview.
@@ -180,7 +199,7 @@ The module is organized with the following directory and file structure:
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.33 |
 | <a name="requirement_time"></a> [time](#requirement\_time) | ~> 0.12 |
@@ -189,21 +208,21 @@ The module is organized with the following directory and file structure:
 ## Providers
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.33 |
 | <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
 
 ## Modules
 
 | Name | Source | Version |
-|------|--------|---------|
+| ---- | ------ | ------- |
 | <a name="module_eks"></a> [eks](#module\_eks) | terraform-aws-modules/eks/aws | 21.23.0 |
 | <a name="module_karpenter"></a> [karpenter](#module\_karpenter) | terraform-aws-modules/eks/aws//modules/karpenter | 21.23.0 |
 
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [aws_iam_policy.external_dns_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_policy.iam_policy_EFS_CSI_DriverRole](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_policy.iam_policy_alb](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
@@ -237,7 +256,7 @@ The module is organized with the following directory and file structure:
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_access_entries"></a> [access\_entries](#input\_access\_entries) | Access entries to apply to the EKS cluster | `any` | `{}` | no |
 | <a name="input_alb_ingress_role_name"></a> [alb\_ingress\_role\_name](#input\_alb\_ingress\_role\_name) | IAM role name for ALB Ingress. Leave null to auto-generate per cluster (format: k8s-<project>-<env>-oidc-role-<cluster\_name>). For backward compatibility, use: k8s-<tags.project>-<tags.env>-oidc-role. | `string` | `null` | no |
 | <a name="input_argocd_admin_role_name"></a> [argocd\_admin\_role\_name](#input\_argocd\_admin\_role\_name) | IAM role name to discover for ArgoCD access. Defaults to the Firestartr integration role name. | `string` | `"FirestartrArgoCDAdmin"` | no |
@@ -250,6 +269,7 @@ The module is organized with the following directory and file structure:
 | <a name="input_cluster_encryption_config"></a> [cluster\_encryption\_config](#input\_cluster\_encryption\_config) | Cluster encryption config | `any` | `null` | no |
 | <a name="input_cluster_endpoint_private_access"></a> [cluster\_endpoint\_private\_access](#input\_cluster\_endpoint\_private\_access) | Indicates whether or not the Amazon EKS private API server endpoint is enabled. Default is true. | `bool` | `true` | no |
 | <a name="input_cluster_endpoint_public_access"></a> [cluster\_endpoint\_public\_access](#input\_cluster\_endpoint\_public\_access) | Indicates whether or not the Amazon EKS public API server endpoint is enabled. Default is false. | `bool` | `false` | no |
+| <a name="input_cluster_endpoint_public_access_cidrs"></a> [cluster\_endpoint\_public\_access\_cidrs](#input\_cluster\_endpoint\_public\_access\_cidrs) | List of IPv4 CIDR blocks allowed to reach the public API server endpoint. Only used when cluster\_endpoint\_public\_access is true. The module creates IPv4 clusters, and EKS rejects IPv6 blocks on them. | `list(string)` | <pre>[<br/>  "0.0.0.0/0"<br/>]</pre> | no |
 | <a name="input_cluster_iam_role_arn"></a> [cluster\_iam\_role\_arn](#input\_cluster\_iam\_role\_arn) | ARN of an existing IAM role to use for the EKS cluster. If not provided and create\_cluster\_iam\_role is true, a new IAM role will be created. | `string` | `null` | no |
 | <a name="input_cluster_name"></a> [cluster\_name](#input\_cluster\_name) | Name of the EKS cluster | `string` | n/a | yes |
 | <a name="input_cluster_security_group_additional_rules"></a> [cluster\_security\_group\_additional\_rules](#input\_cluster\_security\_group\_additional\_rules) | Additional rules for the cluster security group | `any` | `{}` | no |
@@ -291,7 +311,7 @@ The module is organized with the following directory and file structure:
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_account_id"></a> [account\_id](#output\_account\_id) | AWS Account ID where the EKS cluster is deployed |
 | <a name="output_debug"></a> [debug](#output\_debug) | Debug information for mixed addons |
 | <a name="output_eks"></a> [eks](#output\_eks) | EKS module details |
