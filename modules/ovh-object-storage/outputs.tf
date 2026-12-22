@@ -18,3 +18,8 @@ output "secret_paths" {
   description = "OKMS path of each user's S3 credential secret. Credentials are never exposed as outputs."
   value       = { for key, secret in ovh_okms_secret.credential : key => secret.path }
 }
+
+output "access_secret_paths" {
+  description = "OKMS path of the ro/rw credentials of each service account (<bucket>/sa) and extra user account (<bucket>/auth/<account>). Credentials are never exposed as outputs."
+  value       = { for key, secret in ovh_okms_secret.access : key => secret.path }
+}

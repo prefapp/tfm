@@ -15,7 +15,11 @@ module "ovh_object_storage" {
         noncurrent_versions_to_keep = 3
       }]
     }
-    "example-data" = { region = "GRA" }
+    "example-data" = {
+      region                  = "GRA"
+      service_accounts_create = true
+      extra_users             = ["jane-doe"]
+    }
   }
 
   users = {

@@ -91,6 +91,9 @@ resource "ovh_cloud_project_user_s3_policy" "policy" {
 resource "ovh_okms_secret" "credential" {
   for_each = var.users
 
+  # Credentials are useless until the S3 policy exists, so publish them only after it is attached.
+  depends_on = [ovh_cloud_project_user_s3_policy.policy]
+
   okms_id = data.ovh_okms_resource.kms.id
   path    = "${var.secret_path_prefix}/${each.key}"
 
@@ -111,6 +114,75 @@ resource "ovh_okms_secret" "credential" {
       region            = local.user_regions[each.key][0]
       endpoint          = "https://s3.${lower(local.user_regions[each.key][0])}.io.cloud.ovh.net"
       buckets           = [for bkey in sort(keys(each.value.buckets)) : local.bucket_names[bkey]]
+    })
+  }
+}
+
+# Service account users (<bucket>-ro/-rw) and extra user accounts (<project>-auth-<account>-<bucket>-ro/-rw).
+resource "ovh_cloud_project_user" "access" {
+  for_each = local.access_accounts
+
+  service_name = local.service_name
+  description  = each.value.description
+  role_names   = ["objectstore_operator"]
+
+  lifecycle {
+    precondition {
+      condition     = local.service_name != null
+      error_message = "Could not find exactly one OVHcloud Public Cloud project. Check project_id or project_name; project_id takes precedence."
+    }
+  }
+}
+
+resource "ovh_cloud_project_user_s3_credential" "access" {
+  for_each = local.access_accounts
+
+  service_name = local.service_name
+  user_id      = ovh_cloud_project_user.access[each.key].id
+}
+
+resource "ovh_cloud_project_user_s3_policy" "access" {
+  for_each = local.access_accounts
+
+  service_name = local.service_name
+  user_id      = ovh_cloud_project_user.access[each.key].id
+  policy       = jsonencode(local.access_policies[each.key])
+
+  depends_on = [ovh_cloud_storage_object_bucket.bucket]
+}
+
+resource "ovh_okms_secret" "access" {
+  for_each = local.access_groups
+
+  # Credentials are useless until the S3 policy exists, so publish them only after it is attached.
+  depends_on = [ovh_cloud_project_user_s3_policy.access]
+
+  okms_id = data.ovh_okms_resource.kms.id
+  path    = each.value[0].secret_path
+
+  metadata = {
+    max_versions             = 10
+    deactivate_version_after = "0s"
+    custom_metadata = merge(var.secret_custom_metadata, {
+      managed_by = "ovh-object-storage"
+      group      = each.key
+      type       = "s3-access"
+    })
+  }
+
+  version = {
+    data = jsonencode({
+      for mode in keys(local.access_modes) : mode => {
+        username          = ovh_cloud_project_user.access["${each.key}/${mode}"].username
+        password          = ovh_cloud_project_user.access["${each.key}/${mode}"].password
+        user_id           = ovh_cloud_project_user.access["${each.key}/${mode}"].id
+        description       = ovh_cloud_project_user.access["${each.key}/${mode}"].description
+        access_key_id     = ovh_cloud_project_user_s3_credential.access["${each.key}/${mode}"].access_key_id
+        secret_access_key = ovh_cloud_project_user_s3_credential.access["${each.key}/${mode}"].secret_access_key
+        bucket            = local.bucket_names[each.value[0].bucket]
+        region            = var.buckets[each.value[0].bucket].region
+        endpoint          = "https://s3.${lower(var.buckets[each.value[0].bucket].region)}.io.cloud.ovh.net"
+      }
     })
   }
 }

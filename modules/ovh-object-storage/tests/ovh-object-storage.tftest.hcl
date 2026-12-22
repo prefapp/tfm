@@ -1,30 +1,10 @@
 mock_provider "ovh" {
   alias = "mock"
-
-  mock_data "ovh_cloud_projects" {
-    defaults = {
-      projects = [{
-        service_name  = "svc-1"
-        project_id    = "project-id"
-        project_name  = "test-project"
-        description   = "test-project"
-        status        = "ok"
-        access        = "full"
-        creation_date = "2024-01-01"
-        expiration    = "2099-01-01"
-        iam           = { display_name = "test", id = "iam-id", urn = "urn:test", tags = {} }
-        manual_quota  = false
-        order_id      = 1
-        plan_code     = "project.2018"
-        unleash       = false
-      }]
-    }
-  }
 }
 
 variables {
-  project_name = "test-project"
-  okms_id      = "kms-id"
+  project_id = "test-project"
+  okms_id    = "kms-id"
   buckets = {
     "example-remote" = {
       region     = "GRA"
@@ -36,7 +16,11 @@ variables {
         noncurrent_versions_to_keep = 3
       }]
     }
-    "example-vault-data" = { region = "GRA" }
+    "example-vault-data" = {
+      region                  = "GRA"
+      service_accounts_create = true
+      extra_users             = ["jane-doe"]
+    }
   }
   users = {
     vault = {
@@ -157,4 +141,75 @@ run "reject_invalid_access" {
   }
 
   expect_failures = [var.users]
+}
+
+run "plans_service_accounts_and_extra_users" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  assert {
+    condition = toset(keys(ovh_cloud_project_user.access)) == toset([
+      "example-vault-data/sa/ro", "example-vault-data/sa/rw",
+      "example-vault-data/auth/jane-doe/ro", "example-vault-data/auth/jane-doe/rw",
+    ])
+    error_message = "Expected -ro and -rw users for the service accounts and for each extra user account."
+  }
+
+  assert {
+    condition     = ovh_cloud_project_user.access["example-vault-data/auth/jane-doe/rw"].description == "test-project-auth-jane-doe-example-vault-data-rw" && ovh_cloud_project_user.access["example-vault-data/sa/ro"].description == "example-vault-data-ro"
+    error_message = "Unexpected user names."
+  }
+
+  assert {
+    condition     = alltrue([for u in values(ovh_cloud_project_user.access) : toset(u.role_names) == toset(["objectstore_operator"])])
+    error_message = "All users need the objectstore_operator role."
+  }
+
+  assert {
+    condition     = !contains(jsondecode(ovh_cloud_project_user_s3_policy.access["example-vault-data/sa/ro"].policy).Statement[1].Action, "s3:PutObject") && contains(jsondecode(ovh_cloud_project_user_s3_policy.access["example-vault-data/sa/rw"].policy).Statement[1].Action, "s3:PutObject")
+    error_message = "-ro must not allow writes and -rw must."
+  }
+
+  assert {
+    condition     = toset(keys(ovh_cloud_project_user_s3_policy.access)) == toset(keys(ovh_cloud_project_user.access)) && toset(keys(ovh_cloud_project_user_s3_credential.access)) == toset(keys(ovh_cloud_project_user.access))
+    error_message = "Every user needs an S3 credential and an S3 policy; without the policy the credential cannot do anything."
+  }
+
+  assert {
+    condition     = toset(values(ovh_okms_secret.access)[*].path) == toset(["object-storage/example-vault-data/sa", "object-storage/example-vault-data/auth/jane-doe"])
+    error_message = "Expected one OKMS secret per service account group and per extra user account."
+  }
+}
+
+run "no_accounts_by_default" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { bucket-b = { region = "GRA" } }
+    users   = {}
+  }
+
+  assert {
+    condition     = length(ovh_cloud_project_user.access) == 0 && length(ovh_okms_secret.access) == 0
+    error_message = "No service accounts or extra users unless requested."
+  }
+}
+
+run "reject_invalid_extra_user" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { b = { region = "GRA", extra_users = ["a/b"] } }
+    users   = {}
+  }
+
+  expect_failures = [var.buckets]
 }

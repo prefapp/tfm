@@ -36,14 +36,18 @@ variable "buckets" {
     region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).
     versioning: enables bucket versioning.
     encryption: server-side encryption algorithm, AES256 or PLAINTEXT.
+    service_accounts_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret_path_prefix>/<bucket name>/sa.
+    extra_users: names of existing OVHcloud user accounts; each gets <project>-auth-<account>-<bucket name>-ro and -rw users, with credentials in OKMS at <secret_path_prefix>/<bucket name>/auth/<account>.
     lifecycle_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed.
   EOT
   type = map(object({
-    name       = optional(string)
-    region     = string
-    versioning = optional(bool, false)
-    encryption = optional(string, "AES256")
-    tags       = optional(map(string), {})
+    name                    = optional(string)
+    region                  = string
+    versioning              = optional(bool, false)
+    encryption              = optional(string, "AES256")
+    tags                    = optional(map(string), {})
+    service_accounts_create = optional(bool, false)
+    extra_users             = optional(list(string), [])
     lifecycle_rules = optional(list(object({
       id     = string
       status = optional(string, "ENABLED")
@@ -68,6 +72,16 @@ variable "buckets" {
   validation {
     condition     = alltrue([for b in values(var.buckets) : contains(["AES256", "PLAINTEXT"], b.encryption)])
     error_message = "encryption must be AES256 or PLAINTEXT."
+  }
+
+  validation {
+    condition     = alltrue(flatten([for b in values(var.buckets) : [for a in b.extra_users : can(regex("^[A-Za-z0-9._-]+$", a))]]))
+    error_message = "extra_users entries must be account names made of letters, digits, '.', '_' or '-'."
+  }
+
+  validation {
+    condition     = alltrue([for b in values(var.buckets) : length(b.extra_users) == length(distinct(b.extra_users))])
+    error_message = "extra_users must not contain duplicates."
   }
 
   validation {
