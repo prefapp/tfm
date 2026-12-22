@@ -97,6 +97,17 @@ mock_provider "ovh" {
       password = "generated-password"
     }
   }
+
+  mock_resource "ovh_cloud_project_database_prometheus" {
+    defaults = {
+      username = "prometheus"
+      password = "prometheus-password"
+      targets = [
+        { host = "node-1.example.com", port = 9273 },
+        { host = "node-2.example.com", port = 9273 },
+      ]
+    }
+  }
 }
 
 run "accept_listed_options" {
@@ -723,4 +734,106 @@ run "accept_disabling_deletion_protection_on_essential" {
     disk_size           = 80
     deletion_protection = false
   }
+}
+
+run "prometheus_disabled_by_default" {
+  command = plan
+  assert {
+    condition = (
+      length(ovh_cloud_project_database_prometheus.prometheus) == 0 &&
+      length(ovh_okms_secret.prometheus) == 0 &&
+      output.prometheus_enabled == false &&
+      output.prometheus_targets == [] &&
+      output.prometheus_secret_path == null
+    )
+    error_message = "Monitoring should be disabled by default and create no endpoint or secret."
+  }
+}
+
+run "prometheus_enabled_publishes_credentials" {
+  command = plan
+  variables {
+    prometheus = { enabled = true }
+  }
+  assert {
+    condition = (
+      ovh_cloud_project_database_prometheus.prometheus[0].engine == "postgresql" &&
+      ovh_cloud_project_database_prometheus.prometheus[0].password_reset == "initial" &&
+      ovh_okms_secret.prometheus[0].path == "postgresql/test/monitoring/prometheus" &&
+      output.prometheus_secret_path == "postgresql/test/monitoring/prometheus"
+    )
+    error_message = "Enabling monitoring should create the endpoint and publish its secret at the default path."
+  }
+  assert {
+    condition = jsondecode(ovh_okms_secret.prometheus[0].version.data) == {
+      url      = "https://node-1.example.com:9273/metrics"
+      urls     = "https://node-1.example.com:9273/metrics,https://node-2.example.com:9273/metrics"
+      username = "prometheus"
+      password = "prometheus-password"
+    }
+    error_message = "The Prometheus secret should contain url, urls, username and password."
+  }
+  assert {
+    condition     = output.prometheus_targets == [{ host = "node-1.example.com", port = 9273 }, { host = "node-2.example.com", port = 9273 }]
+    error_message = "prometheus_targets should expose every node target without credentials."
+  }
+  assert {
+    condition = (
+      ovh_okms_secret.prometheus[0].metadata.custom_metadata.type == "postgresql-prometheus" &&
+      ovh_okms_secret.prometheus[0].metadata.custom_metadata.owner == "firestartr"
+    )
+    error_message = "The Prometheus secret metadata should identify its type and keep secret_custom_metadata."
+  }
+  assert {
+    condition     = !contains(keys(terraform_data.deletion_guard), "prometheus-secret")
+    error_message = "The Prometheus secret must stay outside the deletion guards so monitoring can be disabled."
+  }
+}
+
+run "prometheus_custom_path_and_rotation" {
+  command = plan
+  variables {
+    prometheus = {
+      enabled        = true
+      password_reset = "rotation-2"
+      secret_path    = "custom/prometheus"
+    }
+  }
+  assert {
+    condition = (
+      ovh_okms_secret.prometheus[0].path == "custom/prometheus" &&
+      ovh_cloud_project_database_prometheus.prometheus[0].password_reset == "rotation-2"
+    )
+    error_message = "prometheus.secret_path and prometheus.password_reset should reach the secret and the endpoint."
+  }
+}
+
+run "reject_prometheus_path_colliding_with_user" {
+  command = plan
+  variables {
+    databases  = { app = "app" }
+    users      = { app = { name = "app", database = "app" } }
+    prometheus = { enabled = true, secret_path = "postgresql/test/app" }
+  }
+  expect_failures = [ovh_cloud_project_database.postgresql]
+}
+
+run "reject_missing_prometheus_password" {
+  command = plan
+  variables {
+    prometheus = { enabled = true }
+  }
+  override_resource {
+    target = ovh_cloud_project_database_prometheus.prometheus
+    values = { password = "" }
+  }
+  expect_failures = [ovh_okms_secret.prometheus[0]]
+}
+
+run "reject_empty_prometheus_secret_path" {
+  command = plan
+  variables {
+    prometheus = { enabled = true, secret_path = " " }
+  }
+  expect_failures = [var.prometheus]
 }

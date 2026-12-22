@@ -51,8 +51,8 @@ resource "ovh_cloud_project_database" "postgresql" {
     }
 
     precondition {
-      condition     = length(distinct(concat([local.admin_secret_path], values(local.user_secret_paths), values(local.pool_secret_paths)))) == 1 + length(var.users) + length(var.connection_pools)
-      error_message = "Every administrator, direct and pool OKMS secret path must be unique."
+      condition     = length(distinct(concat([local.admin_secret_path], values(local.user_secret_paths), values(local.pool_secret_paths), local.prometheus_secret_paths))) == 1 + length(var.users) + length(var.connection_pools) + length(local.prometheus_secret_paths)
+      error_message = "Every administrator, direct, pool and Prometheus OKMS secret path must be unique."
     }
 
     precondition {
@@ -219,6 +219,58 @@ resource "ovh_okms_secret" "pool" {
   version = {
     data = jsonencode({
       uri = ovh_cloud_project_database_postgresql_connection_pool.pool[each.key].uri
+    })
+  }
+}
+
+# Enabling the OVHcloud Prometheus endpoint resets the scrape user's password on
+# create and on every update; destroying the resource disables the endpoint.
+resource "ovh_cloud_project_database_prometheus" "prometheus" {
+  count = var.prometheus.enabled ? 1 : 0
+
+  service_name   = ovh_cloud_project_database.postgresql.service_name
+  engine         = "postgresql"
+  cluster_id     = ovh_cloud_project_database.postgresql.id
+  password_reset = var.prometheus.password_reset
+}
+
+# Deliberately outside the deletion guards: the credentials can be regenerated,
+# and disabling monitoring must not require lifting deletion protection.
+resource "ovh_okms_secret" "prometheus" {
+  count = var.prometheus.enabled ? 1 : 0
+
+  okms_id = data.ovh_okms_resource.kms.id
+  path    = local.prometheus_secret_path
+
+  metadata = {
+    max_versions             = 10
+    deactivate_version_after = "0s"
+    custom_metadata = merge(var.secret_custom_metadata, {
+      managed_by = "ovh-postgresql"
+      username   = ovh_cloud_project_database_prometheus.prometheus[0].username
+      service    = var.name
+      type       = "postgresql-prometheus"
+    })
+  }
+
+  lifecycle {
+    precondition {
+      condition     = try(length(trimspace(ovh_cloud_project_database_prometheus.prometheus[0].password)) > 0, false)
+      error_message = "OVHcloud did not return a Prometheus password. Set or change prometheus.password_reset to generate credentials before storing the OKMS secret."
+    }
+
+    precondition {
+      condition     = length(local.prometheus_urls) > 0
+      error_message = "OVHcloud returned no Prometheus targets for the PostgreSQL service."
+    }
+  }
+
+  version = {
+    data = jsonencode({
+      url      = try(local.prometheus_urls[0], null)
+      urls     = join(",", local.prometheus_urls)
+      username = ovh_cloud_project_database_prometheus.prometheus[0].username
+      password = ovh_cloud_project_database_prometheus.prometheus[0].password
     })
   }
 }

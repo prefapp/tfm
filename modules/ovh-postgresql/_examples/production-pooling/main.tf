@@ -35,8 +35,16 @@ module "postgresql" {
 
   required_extensions = ["pgvector"]
   okms_id             = "<okms-id>"
+
+  prometheus = {
+    enabled = true
+  }
 }
 
 output "pool_secret_path" {
   value = module.postgresql.pool_secret_paths["app"]
+}
+
+output "prometheus_secret_path" {
+  value = module.postgresql.prometheus_secret_path
 }

@@ -67,6 +67,16 @@ locals {
   pool_secret_paths = {
     for key, pool in var.connection_pools : key => coalesce(pool.secret_path, "postgresql/${var.name}/pools/${pool.name}")
   }
+  prometheus_secret_path  = coalesce(var.prometheus.secret_path, "postgresql/${var.name}/monitoring/prometheus")
+  prometheus_secret_paths = var.prometheus.enabled ? [local.prometheus_secret_path] : []
+
+  prometheus_targets = [
+    for target in try(ovh_cloud_project_database_prometheus.prometheus[0].targets, []) : {
+      host = target.host
+      port = target.port
+    }
+  ]
+  prometheus_urls = [for target in local.prometheus_targets : "https://${target.host}:${target.port}/metrics"]
 
   supported_extensions = toset([
     "address_standardizer", "address_standardizer_data_us", "aiven_extras",

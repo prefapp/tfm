@@ -58,6 +58,21 @@ output "pool_secret_paths" {
   value       = { for key, secret in ovh_okms_secret.pool : key => secret.path }
 }
 
+output "prometheus_enabled" {
+  description = "Whether the OVHcloud Prometheus endpoint is enabled for the PostgreSQL service."
+  value       = var.prometheus.enabled
+}
+
+output "prometheus_targets" {
+  description = "Prometheus scrape targets (host and port, one per node), or an empty list when monitoring is disabled. Credentials are only stored in OKMS."
+  value       = local.prometheus_targets
+}
+
+output "prometheus_secret_path" {
+  description = "OKMS path storing the JSON Prometheus scrape credentials, or null when monitoring is disabled."
+  value       = try(ovh_okms_secret.prometheus[0].path, null)
+}
+
 output "database_ids" {
   description = "OVHcloud database IDs by configured database key."
   value       = { for key, database in ovh_cloud_project_database_database.database : key => database.id }
