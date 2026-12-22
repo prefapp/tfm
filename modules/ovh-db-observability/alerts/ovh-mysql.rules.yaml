@@ -1,0 +1,206 @@
+# Alert rules for OVHcloud Managed Databases (MySQL).
+# Format: Prometheus rule groups. Import them as Grafana-managed rules (Alerting > Alert rules > Import)
+# or load them into a Mimir/Prometheus ruler (`mimirtool rules load`).
+# Assumes the scrape job is named `ovh-mysql` (see ../alloy/scrape-and-allowlist.alloy).
+groups:
+  - name: ovh-mysql-capacity
+    interval: 1m
+    rules:
+      - alert: OvhDbScrapeDown
+        expr: up{job="ovh-mysql"} == 0
+        for: 5m
+        labels: {severity: critical, provider: ovh, engine: mysql}
+        annotations:
+          summary: "OVH MySQL metrics endpoint is down ({{ $labels.db_service }})"
+          description: "Grafana cannot scrape the Prometheus endpoint. Check IP restrictions, credentials and that the service is running."
+      - alert: OvhMysqlDiskUsageHigh
+        expr: max by (service) (disk_used_percent{job="ovh-mysql", path="/var/lib/mysql"}) > 80
+        for: 10m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL data disk above 80% ({{ $labels.service }})"
+          description: "Disk usage is {{ $value | printf \"%.1f\" }}%. Plan a storage increase."
+      - alert: OvhMysqlDiskUsageCritical
+        expr: max by (service) (disk_used_percent{job="ovh-mysql", path="/var/lib/mysql"}) > 90
+        for: 5m
+        labels: {severity: critical, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL data disk above 90% ({{ $labels.service }})"
+          description: "Disk usage is {{ $value | printf \"%.1f\" }}%. The service may become read-only when it fills."
+      - alert: OvhMysqlDiskWillFill
+        expr: |
+          max by (service) (
+            predict_linear(disk_used{job="ovh-mysql", path="/var/lib/mysql"}[6h], 4 * 86400)
+            / disk_total{job="ovh-mysql", path="/var/lib/mysql"}
+          ) > 1
+        for: 1h
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL disk projected to fill within 4 days ({{ $labels.service }})"
+          description: "Linear projection of the last 6h of growth exceeds the disk size."
+      - alert: OvhMysqlInodesHigh
+        expr: max by (service) (disk_inodes_used_percent{job="ovh-mysql", path="/var/lib/mysql"}) > 85
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL inode usage above 85% ({{ $labels.service }})"
+          description: "Too many files (binlogs, tmp tables, many tables) on the data volume."
+      - alert: OvhMysqlMemoryLow
+        expr: min by (service) (mem_available_percent{job="ovh-mysql"}) < 10
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL host has less than 10% memory available ({{ $labels.service }})"
+          description: "Available memory is {{ $value | printf \"%.1f\" }}%. Risk of OOM kills; review connections and buffer sizes."
+      - alert: OvhMysqlSwapInUse
+        expr: max by (service) (swap_used_percent{job="ovh-mysql"}) > 50
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL host is swapping ({{ $labels.service }})"
+          description: "Swap usage is {{ $value | printf \"%.0f\" }}%. Expect latency spikes."
+
+  - name: ovh-mysql-host
+    interval: 1m
+    rules:
+      - alert: OvhMysqlCpuHigh
+        expr: max by (service) (100 - cpu_usage_idle{job="ovh-mysql", cpu="cpu-total"}) > 85
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL CPU above 85% ({{ $labels.service }})"
+          description: "CPU usage is {{ $value | printf \"%.0f\" }}%. Check slow queries or scale the plan."
+      - alert: OvhMysqlLoadHigh
+        expr: |
+          max by (service) (
+            system_load5{job="ovh-mysql"}
+            / on (host) count by (host) (cpu_usage_idle{job="ovh-mysql", cpu!="cpu-total"})
+          ) > 2
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL load average above 2 per core ({{ $labels.service }})"
+          description: "Run queue is saturated for 15 minutes."
+      - alert: OvhMysqlIoWaitHigh
+        expr: max by (service) (cpu_usage_iowait{job="ovh-mysql", cpu="cpu-total"}) > 30
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL iowait above 30% ({{ $labels.service }})"
+          description: "Storage is the bottleneck. Check IO utilisation, tmp tables on disk and buffer pool hit ratio."
+      - alert: OvhMysqlDiskIoSaturated
+        expr: max by (service) (diskio_io_util{job="ovh-mysql"}) > 90
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL disk IO is saturated ({{ $labels.service }})"
+          description: "Disk utilisation is above 90% for 15 minutes."
+      - alert: OvhMysqlConnectionsDropped
+        expr: sum by (service) (increase(service_connections_dropped{job="ovh-mysql"}[5m])) > 0
+        for: 5m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "OVH is dropping connections to MySQL ({{ $labels.service }})"
+          description: "The service connection rate limit (burst/avg per second) is being exceeded. Review connection pooling."
+
+  - name: ovh-mysql-engine
+    interval: 1m
+    rules:
+      - alert: OvhMysqlRestarted
+        expr: min by (service) (mysql_uptime{job="ovh-mysql"}) < 600
+        for: 0m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL restarted or failed over ({{ $labels.service }})"
+          description: "Uptime is {{ $value | humanizeDuration }}."
+      - alert: OvhMysqlMaxConnectionsReached
+        expr: sum by (service) (increase(mysql_connection_errors_max_connections{job="ovh-mysql"}[5m])) > 0
+        for: 0m
+        labels: {severity: critical, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL refused connections: max_connections reached ({{ $labels.service }})"
+          description: "Clients are being rejected. Reduce idle connections, add pooling or scale the plan."
+      - alert: OvhMysqlThreadsRunningHigh
+        expr: |
+          max by (service) (
+            mysql_threads_running{job="ovh-mysql"}
+            / on (host) count by (host) (cpu_usage_idle{job="ovh-mysql", cpu!="cpu-total"})
+          ) > 4
+        for: 10m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL has more than 4 running threads per core ({{ $labels.service }})"
+          description: "Queries are piling up. Look for slow queries or lock contention."
+      - alert: OvhMysqlAbortedConnectsHigh
+        expr: sum by (service) (rate(mysql_aborted_connects{job="ovh-mysql"}[10m])) > 1
+        for: 10m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL has a high rate of failed connection attempts ({{ $labels.service }})"
+          description: "{{ $value | printf \"%.1f\" }} aborted connects/s: wrong credentials, TLS issues, or a scan."
+      - alert: OvhMysqlSlowQueries
+        expr: sum by (service) (increase(mysql_slow_queries{job="ovh-mysql"}[15m])) > 10
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL is logging slow queries ({{ $labels.service }})"
+          description: "{{ $value | printf \"%.0f\" }} slow queries in the last 15 minutes."
+      - alert: OvhMysqlBufferPoolHitRatioLow
+        expr: |
+          (
+            1 - sum by (service) (rate(mysql_innodb_buffer_pool_reads{job="ovh-mysql"}[10m]))
+              / sum by (service) (rate(mysql_innodb_buffer_pool_read_requests{job="ovh-mysql"}[10m]))
+          ) < 0.95
+          and sum by (service) (rate(mysql_innodb_buffer_pool_read_requests{job="ovh-mysql"}[10m])) > 100
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "InnoDB buffer pool hit ratio below 95% ({{ $labels.service }})"
+          description: "The working set no longer fits in memory; reads go to disk."
+      - alert: OvhMysqlBufferPoolWaitFree
+        expr: sum by (service) (increase(mysql_innodb_buffer_pool_wait_free{job="ovh-mysql"}[10m])) > 0
+        for: 0m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "InnoDB buffer pool has no free pages ({{ $labels.service }})"
+          description: "Queries are waiting for free pages. The buffer pool is undersized for the write load."
+      - alert: OvhMysqlRedoLogWaits
+        expr: sum by (service) (increase(mysql_innodb_log_waits{job="ovh-mysql"}[10m])) > 0
+        for: 0m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "InnoDB waits on the redo log buffer ({{ $labels.service }})"
+          description: "Write throughput exceeds redo log capacity."
+      - alert: OvhMysqlDeadlocks
+        expr: sum by (service) (increase(mysql_innodb_lock_deadlocks{job="ovh-mysql"}[15m])) > 5
+        for: 0m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "MySQL deadlocks ({{ $labels.service }})"
+          description: "{{ $value | printf \"%.0f\" }} deadlocks in 15 minutes."
+      - alert: OvhMysqlRowLockWaitsHigh
+        expr: max by (service) (mysql_innodb_row_lock_time_avg{job="ovh-mysql"}) > 1000
+        for: 10m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "InnoDB average row lock wait above 1s ({{ $labels.service }})"
+          description: "Transactions are blocked by long-held locks."
+      - alert: OvhMysqlHistoryListLengthHigh
+        expr: max by (service) (mysql_innodb_trx_rseg_history_len{job="ovh-mysql"}) > 100000
+        for: 30m
+        labels: {severity: warning, provider: ovh, engine: mysql}
+        annotations:
+          summary: "InnoDB history list length above 100k ({{ $labels.service }})"
+          description: "A long-running transaction is preventing purge; undo space keeps growing."
+      - alert: OvhMysqlTmpDiskTablesHigh
+        expr: |
+          (
+            sum by (service) (rate(mysql_created_tmp_disk_tables{job="ovh-mysql"}[15m]))
+            / sum by (service) (rate(mysql_created_tmp_tables{job="ovh-mysql"}[15m]))
+          ) > 0.25
+          and sum by (service) (rate(mysql_created_tmp_tables{job="ovh-mysql"}[15m])) > 0.5
+        for: 30m
+        labels: {severity: info, provider: ovh, engine: mysql}
+        annotations:
+          summary: "Over 25% of MySQL temp tables spill to disk ({{ $labels.service }})"
+          description: "Sorts and group-bys are using disk. Review the queries and tmp_table_size."

@@ -1,0 +1,2415 @@
+{
+  "__inputs": [],
+  "title": "OVH MySQL - health & capacity",
+  "uid": "ovh-mysql-health",
+  "tags": [
+    "ovh",
+    "mysql",
+    "database"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0
+      },
+      {
+        "name": "job",
+        "label": "Job",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "query": {
+          "query": "label_values(mysql_uptime, job)",
+          "refId": "v"
+        },
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "regex": ""
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "query": {
+          "query": "label_values(mysql_uptime{job=~\"$job\"}, service)",
+          "refId": "v"
+        },
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "regex": ""
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Uptime",
+      "description": "A low value means a recent restart or failover.",
+      "targets": [
+        {
+          "expr": "min(mysql_uptime{job=~\"$job\",service=~\"$service\"})",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 2,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Threads connected",
+      "description": "OVH does not expose max_connections; compare against the plan limit.",
+      "targets": [
+        {
+          "expr": "max(mysql_threads_connected{job=~\"$job\",service=~\"$service\"})",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 3,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Threads running",
+      "description": "",
+      "targets": [
+        {
+          "expr": "max(mysql_threads_running{job=~\"$job\",service=~\"$service\"})",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 4,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Buffer pool hit ratio",
+      "description": "",
+      "targets": [
+        {
+          "expr": "1 - sum(rate(mysql_innodb_buffer_pool_reads{job=~\"$job\",service=~\"$service\"}[5m])) / clamp_min(sum(rate(mysql_innodb_buffer_pool_read_requests{job=~\"$job\",service=~\"$service\"}[5m])), 1)",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.95
+              },
+              {
+                "color": "green",
+                "value": 0.99
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 5,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Slow queries (1h)",
+      "description": "",
+      "targets": [
+        {
+          "expr": "sum(increase(mysql_slow_queries{job=~\"$job\",service=~\"$service\"}[1h]))",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 6,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Deadlocks (1h)",
+      "description": "",
+      "targets": [
+        {
+          "expr": "sum(increase(mysql_innodb_lock_deadlocks{job=~\"$job\",service=~\"$service\"}[1h]))",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 7,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Capacity & forecast",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Disk used",
+      "description": "Data volume usage.",
+      "targets": [
+        {
+          "expr": "max(disk_used_percent{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"})",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 9,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 6
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Days until disk full",
+      "description": "Linear projection of the last 6h of growth. Large values mean no growth.",
+      "targets": [
+        {
+          "expr": "min((disk_total{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"} - disk_used{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"}) / clamp_min(deriv(disk_used{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"}[6h]), 1) / 86400)",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 7
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 10,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 6
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Memory used",
+      "description": "",
+      "targets": [
+        {
+          "expr": "max(mem_used_percent{job=~\"$job\",service=~\"$service\"})",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 11,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 6
+      }
+    },
+    {
+      "type": "stat",
+      "title": "CPU used",
+      "description": "",
+      "targets": [
+        {
+          "expr": "max(100 - cpu_usage_idle{job=~\"$job\",service=~\"$service\",cpu=\"cpu-total\"})",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 12,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 6
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Load5 / core",
+      "description": "Run-queue pressure per core.",
+      "targets": [
+        {
+          "expr": "max(system_load5{job=~\"$job\",service=~\"$service\"} / on(host) count by (host) (cpu_usage_idle{job=~\"$job\",service=~\"$service\",cpu!=\"cpu-total\"}))",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1.5
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 13,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 6
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Scrape up",
+      "description": "0 means Grafana cannot scrape the endpoint.",
+      "targets": [
+        {
+          "expr": "min(up{job=~\"$job\"})",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "id": 14,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 6
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk used %",
+      "description": "Alerts: warning >80%, critical >90%.",
+      "targets": [
+        {
+          "expr": "disk_used_percent{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"}",
+          "legendFormat": "{{service}} {{path}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "max": 100,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 15,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 10
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk projection (7d, from last 6h trend)",
+      "description": "Values above 100 mean the disk fills within 7 days.",
+      "targets": [
+        {
+          "expr": "predict_linear(disk_used{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"}[6h], 7*86400) / disk_total{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"} * 100",
+          "legendFormat": "{{service}} projected %",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 16,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 10
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Inodes used %",
+      "description": "",
+      "targets": [
+        {
+          "expr": "disk_inodes_used_percent{job=~\"$job\",service=~\"$service\",path=~\"/var/lib/mysql\"}",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 17,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 10
+      }
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Host resources",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU",
+      "description": "A sustained iowait points to storage pressure; steal to a noisy host.",
+      "targets": [
+        {
+          "expr": "100 - cpu_usage_idle{job=~\"$job\",service=~\"$service\",cpu=\"cpu-total\"}",
+          "legendFormat": "busy {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "cpu_usage_iowait{job=~\"$job\",service=~\"$service\",cpu=\"cpu-total\"}",
+          "legendFormat": "iowait {{service}}",
+          "refId": "B"
+        },
+        {
+          "expr": "cpu_usage_steal{job=~\"$job\",service=~\"$service\",cpu=\"cpu-total\"}",
+          "legendFormat": "steal {{service}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 19,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 19
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Load per core",
+      "description": "",
+      "targets": [
+        {
+          "expr": "system_load1{job=~\"$job\",service=~\"$service\"} / on(host) count by (host) (cpu_usage_idle{job=~\"$job\",service=~\"$service\",cpu!=\"cpu-total\"})",
+          "legendFormat": "load1 {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "system_load5{job=~\"$job\",service=~\"$service\"} / on(host) count by (host) (cpu_usage_idle{job=~\"$job\",service=~\"$service\",cpu!=\"cpu-total\"})",
+          "legendFormat": "load5 {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 20,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 19
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory",
+      "description": "Swap usage on a database host is a warning sign.",
+      "targets": [
+        {
+          "expr": "mem_used_percent{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "used {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "swap_used_percent{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "swap {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 21,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 19
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk IO utilisation & latency",
+      "description": "io_util close to 100 means the volume is saturated.",
+      "targets": [
+        {
+          "expr": "max by (service) (diskio_io_util{job=~\"$job\",service=~\"$service\"})",
+          "legendFormat": "util % {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "max by (service) (diskio_io_await{job=~\"$job\",service=~\"$service\"})",
+          "legendFormat": "await ms {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk throughput",
+      "description": "",
+      "targets": [
+        {
+          "expr": "sum by (service) (rate(diskio_read_bytes{job=~\"$job\",service=~\"$service\"}[5m]))",
+          "legendFormat": "read {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (service) (rate(diskio_write_bytes{job=~\"$job\",service=~\"$service\"}[5m]))",
+          "legendFormat": "write {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 23,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Network",
+      "description": "",
+      "targets": [
+        {
+          "expr": "sum by (service) (rate(net_bytes_recv{job=~\"$job\",service=~\"$service\"}[5m]))",
+          "legendFormat": "in {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (service) (rate(net_bytes_sent{job=~\"$job\",service=~\"$service\"}[5m]))",
+          "legendFormat": "out {{service}}",
+          "refId": "B"
+        },
+        {
+          "expr": "sum by (service) (rate(net_err_in{job=~\"$job\",service=~\"$service\"}[5m]) + rate(net_err_out{job=~\"$job\",service=~\"$service\"}[5m]))",
+          "legendFormat": "errors {{service}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 24,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 27
+      }
+    },
+    {
+      "id": 25,
+      "type": "row",
+      "title": "Connections",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Threads",
+      "description": "max used is a high-water mark since the last restart.",
+      "targets": [
+        {
+          "expr": "mysql_threads_connected{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "connected {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "mysql_threads_running{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "running {{service}}",
+          "refId": "B"
+        },
+        {
+          "expr": "mysql_max_used_connections{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "max used {{service}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 26,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 36
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "New connections & failures",
+      "description": "Any refused connection means max_connections was hit.",
+      "targets": [
+        {
+          "expr": "rate(mysql_connections{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "attempts/s {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_aborted_connects{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "aborted connects/s {{service}}",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(mysql_aborted_clients{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "aborted clients/s {{service}}",
+          "refId": "C"
+        },
+        {
+          "expr": "rate(mysql_connection_errors_max_connections{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "refused (max_connections)/s {{service}}",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 27,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 36
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Connections by user",
+      "description": "",
+      "targets": [
+        {
+          "expr": "mysql_users_connections{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "{{user}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 28,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 36
+      }
+    },
+    {
+      "id": 29,
+      "type": "row",
+      "title": "Throughput & query quality",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Queries / s",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_questions{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "questions {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_slow_queries{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "slow {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 30,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 45
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Handler reads (index vs scan)",
+      "description": "A growing read_rnd_next share means full table scans (missing indexes).",
+      "targets": [
+        {
+          "expr": "rate(mysql_handler_read_key{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "read_key {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_handler_read_rnd_next{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "read_rnd_next (scan) {{service}}",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(mysql_handler_read_first{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "read_first {{service}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 31,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 45
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Bad query patterns",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_select_full_join{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "full joins/s {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_select_scan{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "full scans/s {{service}}",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(mysql_sort_merge_passes{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "sort merge passes/s {{service}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 32,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 45
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Temp tables",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_created_tmp_tables{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "tmp tables/s {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_created_tmp_disk_tables{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "on disk/s {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 33,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 53
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Temp tables on disk ratio",
+      "description": "Above 25% sustained: increase tmp_table_size or fix the queries.",
+      "targets": [
+        {
+          "expr": "rate(mysql_created_tmp_disk_tables{job=~\"$job\",service=~\"$service\"}[5m]) / clamp_min(rate(mysql_created_tmp_tables{job=~\"$job\",service=~\"$service\"}[5m]), 0.001)",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 34,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 53
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Rows by operation",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_innodb_rows_read{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "read",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_innodb_rows_inserted{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "inserted",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(mysql_innodb_rows_updated{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "updated",
+          "refId": "C"
+        },
+        {
+          "expr": "rate(mysql_innodb_rows_deleted{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "deleted",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 35,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 53
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Commits vs rollbacks",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_handler_commit{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "commit/s {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_handler_rollback{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "rollback/s {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 36,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 61
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Table open cache",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_table_open_cache_misses{job=~\"$job\",service=~\"$service\"}[5m]) / clamp_min(rate(mysql_table_open_cache_hits{job=~\"$job\",service=~\"$service\"}[5m]) + rate(mysql_table_open_cache_misses{job=~\"$job\",service=~\"$service\"}[5m]), 1)",
+          "legendFormat": "miss ratio {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_table_open_cache_overflows{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "overflows/s {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 37,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 61
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Traffic",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_bytes_received{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "received {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_bytes_sent{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "sent {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 38,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 61
+      }
+    },
+    {
+      "id": 39,
+      "type": "row",
+      "title": "InnoDB",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 69
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Buffer pool hit ratio",
+      "description": "Below 95% sustained: the working set does not fit in memory.",
+      "targets": [
+        {
+          "expr": "1 - rate(mysql_innodb_buffer_pool_reads{job=~\"$job\",service=~\"$service\"}[5m]) / clamp_min(rate(mysql_innodb_buffer_pool_read_requests{job=~\"$job\",service=~\"$service\"}[5m]), 1)",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 40,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 70
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Buffer pool usage",
+      "description": "",
+      "targets": [
+        {
+          "expr": "mysql_innodb_buffer_pool_pages_data{job=~\"$job\",service=~\"$service\"} / mysql_innodb_buffer_pool_pages_total{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "data {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "mysql_innodb_buffer_pool_pages_dirty{job=~\"$job\",service=~\"$service\"} / mysql_innodb_buffer_pool_pages_total{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "dirty {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 41,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 70
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Buffer pool waits & log waits",
+      "description": "Both should stay at zero.",
+      "targets": [
+        {
+          "expr": "rate(mysql_innodb_buffer_pool_wait_free{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "buffer pool wait_free/s {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_innodb_log_waits{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "redo log waits/s {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 42,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 70
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Row locks",
+      "description": "",
+      "targets": [
+        {
+          "expr": "mysql_innodb_row_lock_current_waits{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "current waits {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(mysql_innodb_row_lock_waits{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "waits/s {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 43,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 78
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Row lock wait time (avg ms) & deadlocks",
+      "description": "",
+      "targets": [
+        {
+          "expr": "mysql_innodb_row_lock_time_avg{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "avg wait ms {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "increase(mysql_innodb_lock_deadlocks{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "deadlocks/5m {{service}}",
+          "refId": "B"
+        },
+        {
+          "expr": "increase(mysql_innodb_lock_timeouts{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "lock timeouts/5m {{service}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 44,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 78
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "History list length",
+      "description": "Growing continuously: a long-running transaction blocks purge.",
+      "targets": [
+        {
+          "expr": "mysql_innodb_trx_rseg_history_len{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 45,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 78
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "InnoDB IO",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_innodb_data_fsyncs{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "fsyncs/s {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "mysql_innodb_data_pending_fsyncs{job=~\"$job\",service=~\"$service\"} + mysql_innodb_data_pending_reads{job=~\"$job\",service=~\"$service\"} + mysql_innodb_data_pending_writes{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "pending {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 46,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 86
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Redo log",
+      "description": "",
+      "targets": [
+        {
+          "expr": "rate(mysql_innodb_os_log_bytes_written{job=~\"$job\",service=~\"$service\"}[5m])",
+          "legendFormat": "written B/s {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "mysql_innodb_redo_log_current_lsn{job=~\"$job\",service=~\"$service\"} - mysql_innodb_redo_log_checkpoint_lsn{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "checkpoint age B {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 47,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 86
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Open tables & files",
+      "description": "",
+      "targets": [
+        {
+          "expr": "mysql_open_tables{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "open tables {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "mysql_innodb_num_open_files{job=~\"$job\",service=~\"$service\"}",
+          "legendFormat": "innodb open files {{service}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 48,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 86
+      }
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "description": "Provisioned from prefapp/tfm modules/ovh-db-observability. Metrics come from the OVHcloud Managed Databases Prometheus endpoint."
+}

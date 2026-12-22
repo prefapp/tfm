@@ -1,0 +1,193 @@
+# Alert rules for OVHcloud Managed Databases (PostgreSQL).
+# Format: Prometheus rule groups. Import them as Grafana-managed rules (Alerting > Alert rules > Import)
+# or load them into a Mimir/Prometheus ruler (`mimirtool rules load`).
+# Assumes the scrape job is named `ovh-postgresql` (see ../alloy/scrape-and-allowlist.alloy).
+groups:
+  - name: ovh-postgresql-capacity
+    interval: 1m
+    rules:
+      - alert: OvhDbScrapeDown
+        expr: up{job="ovh-postgresql"} == 0
+        for: 5m
+        labels: {severity: critical, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "OVH PostgreSQL metrics endpoint is down ({{ $labels.db_service }})"
+          description: "Grafana cannot scrape the Prometheus endpoint. Check IP restrictions, credentials and that the service is running."
+      - alert: OvhPostgresqlDiskUsageHigh
+        expr: max by (service) (disk_used_percent{job="ovh-postgresql", path="/var/lib/pgsql"}) > 80
+        for: 10m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL data disk above 80% ({{ $labels.service }})"
+          description: "Disk usage is {{ $value | printf \"%.1f\" }}%. Plan a storage increase."
+      - alert: OvhPostgresqlDiskUsageCritical
+        expr: max by (service) (disk_used_percent{job="ovh-postgresql", path="/var/lib/pgsql"}) > 90
+        for: 5m
+        labels: {severity: critical, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL data disk above 90% ({{ $labels.service }})"
+          description: "Disk usage is {{ $value | printf \"%.1f\" }}%. A full disk stops writes and can corrupt recovery."
+      - alert: OvhPostgresqlDiskWillFill
+        expr: |
+          max by (service) (
+            predict_linear(disk_used{job="ovh-postgresql", path="/var/lib/pgsql"}[6h], 4 * 86400)
+            / disk_total{job="ovh-postgresql", path="/var/lib/pgsql"}
+          ) > 1
+        for: 1h
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL disk projected to fill within 4 days ({{ $labels.service }})"
+          description: "Linear projection of the last 6h of growth exceeds the disk size. Check WAL retention and table bloat."
+      - alert: OvhPostgresqlInodesHigh
+        expr: max by (service) (disk_inodes_used_percent{job="ovh-postgresql", path="/var/lib/pgsql"}) > 85
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL inode usage above 85% ({{ $labels.service }})"
+          description: "Too many files on the data volume."
+      - alert: OvhPostgresqlMemoryLow
+        expr: min by (service) (mem_available_percent{job="ovh-postgresql"}) < 10
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL host has less than 10% memory available ({{ $labels.service }})"
+          description: "Available memory is {{ $value | printf \"%.1f\" }}%. Review connections and work_mem."
+      - alert: OvhPostgresqlSwapInUse
+        expr: max by (service) (swap_used_percent{job="ovh-postgresql"}) > 50
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL host is swapping ({{ $labels.service }})"
+          description: "Swap usage is {{ $value | printf \"%.0f\" }}%. Expect latency spikes."
+
+  - name: ovh-postgresql-host
+    interval: 1m
+    rules:
+      - alert: OvhPostgresqlCpuHigh
+        expr: max by (service) (100 - cpu_usage_idle{job="ovh-postgresql", cpu="cpu-total"}) > 85
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL CPU above 85% ({{ $labels.service }})"
+          description: "CPU usage is {{ $value | printf \"%.0f\" }}%. Check heavy queries or scale the plan."
+      - alert: OvhPostgresqlLoadHigh
+        expr: |
+          max by (service) (
+            system_load5{job="ovh-postgresql"}
+            / on (host) count by (host) (cpu_usage_idle{job="ovh-postgresql", cpu!="cpu-total"})
+          ) > 2
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL load average above 2 per core ({{ $labels.service }})"
+          description: "Run queue is saturated for 15 minutes."
+      - alert: OvhPostgresqlIoWaitHigh
+        expr: max by (service) (cpu_usage_iowait{job="ovh-postgresql", cpu="cpu-total"}) > 30
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL iowait above 30% ({{ $labels.service }})"
+          description: "Storage is the bottleneck. Check cache hit ratio, temp files and checkpoints."
+      - alert: OvhPostgresqlDiskIoSaturated
+        expr: max by (service) (diskio_io_util{job="ovh-postgresql"}) > 90
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL disk IO is saturated ({{ $labels.service }})"
+          description: "Disk utilisation is above 90% for 15 minutes."
+      - alert: OvhPostgresqlConnectionsDropped
+        expr: sum by (service) (increase(service_connections_dropped{job="ovh-postgresql"}[5m])) > 0
+        for: 5m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "OVH is dropping connections to PostgreSQL ({{ $labels.service }})"
+          description: "The service connection rate limit (burst/avg per second) is being exceeded. Review connection pooling."
+
+  - name: ovh-postgresql-engine
+    interval: 1m
+    rules:
+      - alert: OvhPostgresqlXidWraparoundWarning
+        expr: max by (service, datname) (postgresql_transactions_txns{job="ovh-postgresql"} / postgresql_transactions_freeze_limit{job="ovh-postgresql"}) > 0.5
+        for: 30m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL transaction ID usage above 50% of the freeze limit ({{ $labels.service }}/{{ $labels.datname }})"
+          description: "Autovacuum is not freezing fast enough. Check long transactions, stale replication slots and vacuum settings."
+      - alert: OvhPostgresqlXidWraparoundCritical
+        expr: max by (service, datname) (postgresql_transactions_txns{job="ovh-postgresql"} / postgresql_transactions_freeze_limit{job="ovh-postgresql"}) > 0.75
+        for: 10m
+        labels: {severity: critical, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL transaction ID usage above 75% of the freeze limit ({{ $labels.service }}/{{ $labels.datname }})"
+          description: "Near wraparound the database stops accepting writes. Run VACUUM FREEZE urgently."
+      - alert: OvhPostgresqlReplicationLagHigh
+        expr: max by (service, application_name, destination) (postgresql_pg_stat_replication_replication_flush_lag_bytes{job="ovh-postgresql"}) > 5e8
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL replication lag above 500 MB ({{ $labels.service }} -> {{ $labels.destination }})"
+          description: "Consumer {{ $labels.application_name }} is falling behind; unflushed WAL accumulates on the primary."
+      - alert: OvhPostgresqlReplicationStalled
+        expr: max by (service, application_name, destination) (postgresql_pg_stat_replication_reply_age{job="ovh-postgresql"}) > 300
+        for: 10m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL replication consumer silent for 5+ minutes ({{ $labels.service }} -> {{ $labels.destination }})"
+          description: "No reply from {{ $labels.application_name }}. WAL retention can fill the disk."
+      - alert: OvhPostgresqlDeadlocks
+        expr: sum by (service, datname) (increase(postgresql_pg_stat_database_deadlocks{job="ovh-postgresql", datname!=""}[15m])) > 0
+        for: 0m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL deadlocks ({{ $labels.service }}/{{ $labels.datname }})"
+          description: "{{ $value | printf \"%.0f\" }} deadlocks in the last 15 minutes."
+      - alert: OvhPostgresqlRollbackRatioHigh
+        expr: |
+          (
+            sum by (service, datname) (rate(postgresql_pg_stat_database_xact_rollback{job="ovh-postgresql", datname!=""}[10m]))
+            / sum by (service, datname) (rate(postgresql_pg_stat_database_xact_commit{job="ovh-postgresql", datname!=""}[10m]) + rate(postgresql_pg_stat_database_xact_rollback{job="ovh-postgresql", datname!=""}[10m]))
+          ) > 0.1
+          and sum by (service, datname) (rate(postgresql_pg_stat_database_xact_rollback{job="ovh-postgresql", datname!=""}[10m])) > 0.5
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL rollback ratio above 10% ({{ $labels.service }}/{{ $labels.datname }})"
+          description: "Application errors or serialisation failures are rolling back transactions."
+      - alert: OvhPostgresqlCacheHitRatioLow
+        expr: |
+          (
+            sum by (service, datname) (rate(postgresql_pg_stat_database_blks_hit{job="ovh-postgresql", datname!=""}[10m]))
+            / sum by (service, datname) (rate(postgresql_pg_stat_database_blks_hit{job="ovh-postgresql", datname!=""}[10m]) + rate(postgresql_pg_stat_database_blks_read{job="ovh-postgresql", datname!=""}[10m]))
+          ) < 0.95
+          and sum by (service, datname) (rate(postgresql_pg_stat_database_blks_hit{job="ovh-postgresql", datname!=""}[10m]) + rate(postgresql_pg_stat_database_blks_read{job="ovh-postgresql", datname!=""}[10m])) > 100
+        for: 15m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL cache hit ratio below 95% ({{ $labels.service }}/{{ $labels.datname }})"
+          description: "The working set no longer fits in memory; reads go to disk."
+      - alert: OvhPostgresqlTempSpillHigh
+        expr: sum by (service, datname) (increase(postgresql_pg_stat_database_temp_bytes{job="ovh-postgresql", datname!=""}[1h])) > 1e9
+        for: 0m
+        labels: {severity: info, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL wrote more than 1 GB of temp files in the last hour ({{ $labels.service }}/{{ $labels.datname }})"
+          description: "Sorts or hashes spill to disk. Review heavy queries and work_mem."
+      - alert: OvhPostgresqlCheckpointsRequested
+        expr: |
+          (
+            sum by (service) (rate(postgresql_pg_stat_bgwriter_checkpoints_req{job="ovh-postgresql"}[1h]))
+            / sum by (service) (rate(postgresql_pg_stat_bgwriter_checkpoints_req{job="ovh-postgresql"}[1h]) + rate(postgresql_pg_stat_bgwriter_checkpoints_timed{job="ovh-postgresql"}[1h]))
+          ) > 0.5
+          and sum by (service) (rate(postgresql_pg_stat_bgwriter_checkpoints_req{job="ovh-postgresql"}[1h])) > 0.001
+        for: 1h
+        labels: {severity: info, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "Most PostgreSQL checkpoints are forced by WAL volume ({{ $labels.service }})"
+          description: "max_wal_size is too small for the write rate; this adds IO spikes."
+      - alert: OvhPostgresqlBackendFsync
+        expr: sum by (service) (increase(postgresql_pg_stat_bgwriter_buffers_backend_fsync{job="ovh-postgresql"}[15m])) > 0
+        for: 0m
+        labels: {severity: warning, provider: ovh, engine: postgresql}
+        annotations:
+          summary: "PostgreSQL backends are issuing their own fsyncs ({{ $labels.service }})"
+          description: "The checkpointer cannot keep up with the fsync queue; writes stall."

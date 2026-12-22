@@ -1,0 +1,18 @@
+// Metric allowlist for the OVHcloud Managed Databases Prometheus endpoint.
+//
+// OVH exposes the full Telegraf set (~3,500 lines for MySQL, ~700 for PostgreSQL). Most of it (mysql_com_*,
+// mysql_mysqlx_*, mysql_performance_*, per-table schema stats...) is noise that only adds series cost.
+// This relabel keeps exactly what the dashboards and alert rules in this directory use.
+//
+// Wire it after the scrapes with `forward_to = [prometheus.relabel.ovh_databases.receiver]` and name the scrape
+// jobs `ovh-mysql` / `ovh-postgresql`: dashboards and rules filter on those job names.
+// Replace the `forward_to` of this block with your own remote_write receiver.
+
+prometheus.relabel "ovh_databases" {
+  rule {
+    source_labels = ["__name__"]
+    regex         = "up|cpu_usage_(idle|iowait|steal)|mem_(total|available|available_percent|used_percent)|swap_used_percent|system_(load1|load5|load15)|disk_(total|used|used_percent|inodes_used_percent)|diskio_(io_util|io_await|read_bytes|write_bytes)|net_(bytes_recv|bytes_sent|err_in|err_out)|service_connections_dropped|mysql_(uptime|threads_(connected|running)|max_used_connections|connections|aborted_(clients|connects)|connection_errors_max_connections|questions|slow_queries|bytes_(received|sent)|created_tmp_(tables|disk_tables)|select_(full_join|scan)|sort_merge_passes|table_open_cache_(hits|misses|overflows)|open_tables|handler_(read_key|read_rnd_next|read_first|commit|rollback)|users_connections|innodb_(buffer_pool_(read_requests|reads|wait_free|pages_(data|dirty|total))|row_lock_(waits|current_waits|time_avg)|lock_(deadlocks|timeouts)|log_waits|data_(fsyncs|pending_fsyncs|pending_reads|pending_writes)|trx_rseg_history_len|rows_(read|inserted|updated|deleted)|os_log_bytes_written|redo_log_(current_lsn|checkpoint_lsn)|num_open_files))|postgresql_(database_size_database_size|pg_stat_activity_(conn_count|active_conn_count|idle_conn_count|oldest_conn_age)|pg_stat_bgwriter_(buffers_(backend|backend_fsync|checkpoint|clean)|checkpoints_(req|timed)|checkpoint_(write|sync)_time)|pg_stat_database_(blks_hit|blks_read|deadlocks|temp_bytes|temp_files|xact_commit|xact_rollback|tup_returned|tup_fetched)|pg_stat_replication_(replication_(sent|write|flush)_lag_bytes|reply_age)|transactions_(txns|freeze_limit))"
+    action        = "keep"
+  }
+  forward_to = [prometheus.remote_write.default.receiver]
+}
