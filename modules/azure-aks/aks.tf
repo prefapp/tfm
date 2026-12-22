@@ -16,9 +16,7 @@ module "aks" {
 
   default_agent_pool = local.default_agent_pool
 
-  api_server_access_profile = var.api_server_authorized_ip_ranges == null ? null : {
-    authorized_ip_ranges = var.api_server_authorized_ip_ranges
-  }
+  api_server_access_profile = local.api_server_access_profile
 
   node_resource_group = var.node_resource_group
 

@@ -104,6 +104,26 @@ module "azure_aks" {
 }
 ```
 
+## API Server VNet Integration and private API
+
+`api_server_vnet_integration` projects the API server into a delegated subnet of the cluster VNet (internal load balancer) and, optionally, removes public access. See [API Server VNet Integration](https://learn.microsoft.com/azure/aks/api-server-vnet-integration).
+
+```yaml
+api_server_vnet_integration:
+  # Delegated to Microsoft.ContainerService/managedClusters, at least /28
+  subnet_id: "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/apiserver"
+  # Second step, after the integration is active and the cluster has been stopped/started:
+  private_cluster_enabled: true
+  private_cluster_public_fqdn_enabled: true
+  private_dns_zone: "none"   # the public FQDN resolves to the private IP; no Private DNS zone
+```
+
+Notes for existing clusters:
+- Enabling the integration is **one-way** and requires a **manual `az aks stop` / `az aks start`** right after the apply; all node pools get a node-image upgrade.
+- The API server IP changes; the FQDN does not.
+- The cluster identity needs *Network Contributor* on the API server subnet (and on the node subnet).
+- `az aks command invoke` keeps working with a private API (don't disable run command).
+
 ## Requirements
 
 | Name | Version |
@@ -152,6 +172,7 @@ module "azure_aks" {
 | <a name="input_aks_sku_tier"></a> [aks\_sku\_tier](#input\_aks\_sku\_tier) | The SKU Tier that should be used for this Kubernetes Cluster. Possible values are Free, Standard and Premium | `any` | n/a | yes |
 | <a name="input_aks_upgrade_settings"></a> [aks\_upgrade\_settings](#input\_aks\_upgrade\_settings) | Upgrade settings for the AKS cluster. | <pre>object({<br/>    override_settings = optional(object({<br/>      force_upgrade = optional(bool)<br/>      until         = optional(string)<br/>    }))<br/>  })</pre> | `null` | no |
 | <a name="input_api_server_authorized_ip_ranges"></a> [api\_server\_authorized\_ip\_ranges](#input\_api\_server\_authorized\_ip\_ranges) | The IP ranges authorized to access the AKS API server | `list(string)` | `null` | no |
+| <a name="input_api_server_vnet_integration"></a> [api\_server\_vnet\_integration](#input\_api\_server\_vnet\_integration) | API Server VNet Integration and private cluster settings (`subnet_id`, `private_cluster_enabled`, `private_cluster_public_fqdn_enabled`, `private_dns_zone`). When null nothing changes. Enabling it on an existing cluster is one-way and needs a manual stop/start. | `object` | `null` | no |
 | <a name="input_auto_scaler_profile"></a> [auto\_scaler\_profile](#input\_auto\_scaler\_profile) | Configuration for the AKS cluster autoscaler profile | <pre>object({<br/>    balance_similar_node_groups           = optional(string, "false")<br/>    daemonset_eviction_for_empty_nodes    = optional(bool, false)<br/>    daemonset_eviction_for_occupied_nodes = optional(bool, true)<br/>    expander                              = optional(string, "random")<br/>    ignore_daemonsets_utilization         = optional(bool, false)<br/>    max_empty_bulk_delete                 = optional(string, "10")<br/>    max_graceful_termination_sec          = optional(string, "600")<br/>    max_node_provision_time               = optional(string, "15")<br/>    max_total_unready_percentage          = optional(string, "0")<br/>    new_pod_scale_up_delay                = optional(string, "0")<br/>    ok_total_unready_count                = optional(string, "0")<br/>    scale_down_delay_after_add            = optional(string, "10")<br/>    scale_down_delay_after_delete         = optional(string, "10")<br/>    scale_down_delay_after_failure        = optional(string, "3")<br/>    scale_down_unneeded_time              = optional(string, "0")<br/>    scale_down_unready_time               = optional(string, "0")<br/>    scale_down_utilization_threshold      = optional(string, "0.5")<br/>    scan_interval                         = optional(string, "10")<br/>    skip_nodes_with_local_storage         = optional(string, "false")<br/>    skip_nodes_with_system_pods           = optional(string, "false")<br/>  })</pre> | n/a | yes |
 | <a name="input_auto_upgrade_profile"></a> [auto\_upgrade\_profile](#input\_auto\_upgrade\_profile) | Auto upgrade profile for a managed cluster | <pre>object({<br/>    node_os_upgrade_channel = optional(string, "NodeImage")<br/>    upgrade_channel         = optional(string, "none")<br/>  })</pre> | `{}` | no |
 | <a name="input_create_role_assignment_public_ip"></a> [create\_role\_assignment\_public\_ip](#input\_create\_role\_assignment\_public\_ip) | Boolean value to create a role assignment for the public IP | `bool` | `false` | no |
