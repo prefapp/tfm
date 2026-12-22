@@ -47,6 +47,18 @@ resource "azurerm_application_gateway" "application_gateway" {
     public_ip_address_id          = azurerm_public_ip.public_ip.id
   }
 
+  # Optional private frontend (Application Gateway v2 supports one public + one private frontend).
+  # Listeners select it through `frontend_ip_configuration_name`.
+  dynamic "frontend_ip_configuration" {
+    for_each = try(var.application_gateway.private_frontend_ip_configuration, null) == null ? [] : [var.application_gateway.private_frontend_ip_configuration]
+    content {
+      name                          = frontend_ip_configuration.value.name
+      subnet_id                     = data.azurerm_subnet.that.id
+      private_ip_address_allocation = "Static"
+      private_ip_address            = frontend_ip_configuration.value.private_ip_address
+    }
+  }
+
   dynamic "backend_address_pool" {
     for_each = local.backend_address_pools
     content {

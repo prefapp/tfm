@@ -22,7 +22,7 @@ variable "resource_group_name" {
 }
 
 variable "application_gateway" {
-  description = "Structured Application Gateway configuration (SKU, autoscale, identity, listeners, `blocks_defaults`, `blocks`, SSL certificates, etc.). See `_examples/comprehensive/values.reference.yaml` for a full shape."
+  description = "Structured Application Gateway configuration (SKU, autoscale, identity, listeners, `blocks_defaults`, `blocks`, SSL certificates, optional `private_frontend_ip_configuration` with `name` and static `private_ip_address` in the gateway subnet, etc.). See `_examples/comprehensive/values.reference.yaml` for a full shape."
   type        = any
 }
 
