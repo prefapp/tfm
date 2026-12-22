@@ -47,6 +47,20 @@ argocd_admin_role_tags = {
 }
 ```
 
+### Public endpoint allowlist
+
+`cluster_endpoint_public_access_cidrs` restricts which IPv4 CIDR blocks can reach the **public** API endpoint. The default (`["0.0.0.0/0"]`) keeps the previous behaviour.
+
+- It only affects the public endpoint; the private endpoint is not filtered by it.
+- Keep `cluster_endpoint_private_access = true` when restricting, so nodes and in-VPC clients use the private endpoint. Restricting with the private endpoint disabled produces a warning.
+- The list is replaced as a whole on every apply, so manual changes (for example with `aws eks update-cluster-config`) are reverted.
+
+```hcl
+cluster_endpoint_private_access      = true
+cluster_endpoint_public_access       = true
+cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"] # NAT gateway of the management VPC
+```
+
 ### Karpenter IAM
 
 When `enable_karpenter = true`, the module uses the `terraform-aws-modules/eks/aws//modules/karpenter` submodule to create two IAM roles:
@@ -136,6 +150,7 @@ The module is organized with the following directory and file structure:
 .
 ├── addons_locals.tf
 ├── checks_addons.tf
+├── checks_endpoint.tf
 ├── data.tf
 ├── _examples
 │   ├── with_import
@@ -157,6 +172,7 @@ The module is organized with the following directory and file structure:
 
 - **`addons_locals.tf`**: Configuration file for local variables related to addons.
 - **`checks_addons.tf`**: Configuration file for checking and validating addons.
+- **`checks_endpoint.tf`**: Check that warns when the public endpoint is restricted while the private endpoint is disabled.
 - **`data.tf`**: Data source definitions for retrieving existing information from the infrastructure.
 - **`eks_prefix_delegation.tf`**: Configuration file for prefix delegation in EKS.
 - **`_examples`**: Directory containing examples of module usage.
