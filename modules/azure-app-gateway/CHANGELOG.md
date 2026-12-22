@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/prefapp/tfm/compare/azure-app-gateway-v0.10.2...azure-app-gateway-v0.11.0) (2026-12-22)
+
+
+### Features
+
+* **azure-app-gateway:** optional private frontend IP configuration ([#1541](https://github.com/prefapp/tfm/issues/1541)) ([b6047d4](https://github.com/prefapp/tfm/commit/b6047d49f70d82470ce6a83ab211a4ee2efad9a0))
+
 ## [0.10.2](https://github.com/prefapp/tfm/compare/azure-app-gateway-v0.10.1...azure-app-gateway-v0.10.2) (2026-12-14)
 
 
