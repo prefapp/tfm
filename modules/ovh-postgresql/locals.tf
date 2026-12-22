@@ -71,7 +71,7 @@ locals {
   prometheus_secret_paths = var.prometheus.enabled ? [local.prometheus_secret_path] : []
 
   prometheus_targets = [
-    for target in try(ovh_cloud_project_database_prometheus.prometheus[0].targets, []) : {
+    for target in try(data.ovh_cloud_project_database_prometheus.prometheus[0].targets, []) : {
       host = target.host
       port = target.port
     }
