@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/prefapp/tfm/compare/azure-aks-v3.0.3...azure-aks-v3.1.0) (2026-12-22)
+
+
+### Features
+
+* **azure-aks:** optional API Server VNet Integration and private API ([#1546](https://github.com/prefapp/tfm/issues/1546)) ([5381a11](https://github.com/prefapp/tfm/commit/5381a1112c0692863a6da9f57dd251ce9df6a842))
+
 ## [3.0.3](https://github.com/prefapp/tfm/compare/azure-aks-v3.0.2...azure-aks-v3.0.3) (2026-10-01)
 
 
