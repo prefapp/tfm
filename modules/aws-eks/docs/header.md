@@ -167,6 +167,7 @@ The module is organized with the following directory and file structure:
 ├── outputs.tf
 ├── providers.tf
 ├── README.md
+├── tests
 ├── variables.tf
 └── versions.tf
 ```
@@ -189,6 +190,7 @@ The module is organized with the following directory and file structure:
 - **`main.tf`**: Main Terraform configuration file where the primary resources and modules are defined.
 - **`outputs.tf`**: Configuration file for defining Terraform outputs.
 - **`providers.tf`**: Configuration file specifying Terraform providers and associated configurations.
+- **`tests/`**: Offline tests (`terraform test` or `tofu test`, with mocked providers) for the public endpoint allowlist. Run them from the module directory after `terraform init -backend=false`.
 - **`variables.tf`**: Configuration file containing variable definitions used in `main.tf` and modules.
 - **`versions.tf`**: Configuration file specifying required Terraform and provider versions.
 - **`README.md`**: Project documentation containing information on module usage, prerequisites, and a directory structure overview.
