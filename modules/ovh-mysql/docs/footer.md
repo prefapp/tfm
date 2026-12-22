@@ -27,7 +27,7 @@ Import the OVH-managed administrator user with `<service_name>/mysql/<cluster_id
 terraform import 'module.ovh_mysql.ovh_cloud_project_database_user.admin' '<service_name>/mysql/<cluster_id>/<user_id>'
 ```
 
-Import an already enabled Prometheus endpoint with `<service_name>/mysql/<cluster_id>`; the next apply resets its password because the provider only learns the password from a reset:
+Import an already enabled Prometheus endpoint with `<service_name>/mysql/<cluster_id>`; the next apply replaces it (disables and re-enables the endpoint) to obtain a fresh password, because the provider only learns the password from a reset:
 
 ```sh
 terraform import 'module.ovh_mysql.ovh_cloud_project_database_prometheus.prometheus[0]' '<service_name>/mysql/<cluster_id>'
@@ -47,7 +47,7 @@ The module maps `avnadmin` to OVHcloud's pre-existing administrator and resets i
 
 The default `admin_password_reset = "initial"` ensures the existing administrator's password is reset when the resource is first managed. Changing `admin_password_reset` later requests another reset and publishes a new OKMS secret version. The password is not exported as a Terraform output. However, the OVH user resource password and OKMS `version.data` are stored in Terraform state; encrypt the state and restrict access to state and plan files. OKMS retains prior versions according to its secret metadata.
 
-The Prometheus endpoint resets its password when it is created and whenever `prometheus.password_reset` changes, publishing a new OKMS secret version. Setting `prometheus.enabled = false` disables the endpoint in OVHcloud and deletes its OKMS secret; it never affects database data. The Prometheus secret is deliberately not covered by `deletion_protection` because its credentials can be regenerated at any time. Like the administrator password, the Prometheus password is stored in Terraform state.
+The Prometheus endpoint resets its password when it is created. Changing `prometheus.password_reset` replaces the endpoint (it is disabled and re-enabled, briefly interrupting scrapes) because provider v2.25.0 would otherwise plan the OKMS secret with the previous password; the new password is then published as a new OKMS secret version. Scrape targets are read after the service is updated, so scaling the plan publishes the new node URLs in the same apply; any pending service change may also publish a new, possibly identical, OKMS version. Setting `prometheus.enabled = false` disables the endpoint in OVHcloud and deletes its OKMS secret; it never affects database data. The Prometheus secret is deliberately not covered by `deletion_protection` because its credentials can be regenerated at any time. Like the administrator password, the Prometheus password is stored in Terraform state.
 
 The administrator is for operations and must not be used as an application identity. OVHcloud API-created users receive administrator-equivalent privileges; least-privilege application users require SQL management outside this module.
 

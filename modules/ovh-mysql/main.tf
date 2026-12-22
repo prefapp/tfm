@@ -148,8 +148,8 @@ resource "ovh_okms_secret" "admin" {
   }
 }
 
-# Enabling the OVHcloud Prometheus endpoint resets the scrape user's password on
-# create and on every update; destroying the resource disables the endpoint.
+# Enabling the OVHcloud Prometheus endpoint resets the scrape user's password;
+# destroying the resource disables the endpoint.
 resource "ovh_cloud_project_database_prometheus" "prometheus" {
   count = var.prometheus.enabled ? 1 : 0
 
@@ -157,6 +157,32 @@ resource "ovh_cloud_project_database_prometheus" "prometheus" {
   engine         = "mysql"
   cluster_id     = ovh_cloud_project_database.mysql.id
   password_reset = var.prometheus.password_reset
+
+  # Provider v2.25.0 keeps the old password known while planning a password_reset
+  # update, so OKMS would plan stale credentials. Replacing the endpoint instead
+  # leaves the new password unknown until apply.
+  lifecycle {
+    replace_triggered_by = [terraform_data.prometheus_password_reset[count.index]]
+  }
+}
+
+resource "terraform_data" "prometheus_password_reset" {
+  count = var.prometheus.enabled ? 1 : 0
+
+  input = var.prometheus.password_reset
+}
+
+# Targets are read after the service and endpoint changes are applied, so scaling
+# the service publishes the new node targets in the same apply. The resource is
+# only refreshed before the service update and would keep the old topology.
+data "ovh_cloud_project_database_prometheus" "prometheus" {
+  count = var.prometheus.enabled ? 1 : 0
+
+  service_name = local.service_name
+  engine       = "mysql"
+  cluster_id   = ovh_cloud_project_database.mysql.id
+
+  depends_on = [ovh_cloud_project_database.mysql, ovh_cloud_project_database_prometheus.prometheus]
 }
 
 # Deliberately outside the destroy guards: the credentials can be regenerated,

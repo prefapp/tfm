@@ -77,10 +77,19 @@ mock_provider "ovh" {
     }
   }
 
+  # The resource reports the topology refreshed before a service update; the data
+  # source reports the topology read after it. Secrets must use the latter.
   mock_resource "ovh_cloud_project_database_prometheus" {
     defaults = {
       username = "prometheus"
       password = "prometheus-password"
+      targets  = [{ host = "stale-node.example.com", port = 9273 }]
+    }
+  }
+
+  mock_data "ovh_cloud_project_database_prometheus" {
+    defaults = {
+      username = "prometheus"
       targets = [
         { host = "node-1.example.com", port = 9273 },
         { host = "node-2.example.com", port = 9273 },
@@ -105,10 +114,11 @@ run "prometheus_disabled_by_default" {
 }
 
 run "prometheus_enabled_publishes_credentials" {
-  command = plan
+  # apply: the targets data source is read after the service is created.
+  command = apply
   variables {
-    plan       = "production"
-    prometheus = { enabled = true }
+    deletion_protection = false
+    prometheus          = { enabled = true }
   }
 
   assert {
@@ -133,7 +143,7 @@ run "prometheus_enabled_publishes_credentials" {
 
   assert {
     condition     = output.prometheus_targets == [{ host = "node-1.example.com", port = 9273 }, { host = "node-2.example.com", port = 9273 }]
-    error_message = "prometheus_targets should expose every node target without credentials."
+    error_message = "prometheus_targets should expose every node target read after the service update, without credentials."
   }
 
   assert {
@@ -155,9 +165,10 @@ run "prometheus_custom_path_and_rotation" {
   assert {
     condition = (
       ovh_okms_secret.prometheus[0].path == "custom/prometheus" &&
-      ovh_cloud_project_database_prometheus.prometheus[0].password_reset == "rotation-2"
+      ovh_cloud_project_database_prometheus.prometheus[0].password_reset == "rotation-2" &&
+      terraform_data.prometheus_password_reset[0].input == "rotation-2"
     )
-    error_message = "prometheus.secret_path and prometheus.password_reset should reach the secret and the endpoint."
+    error_message = "prometheus.secret_path and prometheus.password_reset should reach the secret, the endpoint and its replacement trigger."
   }
 }
 
