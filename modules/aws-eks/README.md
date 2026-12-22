@@ -55,6 +55,7 @@ argocd_admin_role_tags = {
 - It only affects the public endpoint; the private endpoint is not filtered by it.
 - Keep `cluster_endpoint_private_access = true` when restricting, so nodes and in-VPC clients use the private endpoint. Restricting with the private endpoint disabled produces a warning.
 - The list is replaced as a whole on every apply, so manual changes (for example with `aws eks update-cluster-config`) are reverted.
+- Changing the list is an in-place update of the cluster (`EndpointAccessUpdate`), not a replacement. In tests on a small cluster it took between 45 seconds and 1 minute 16 seconds, with the cluster in `UPDATING` for roughly the first minute. Clients on the public endpoint can lose access while the new list is applied, and that happens before `describe-cluster` shows the new list. Clients on the private endpoint were not interrupted in those tests. Durations are indicative and may vary.
 
 ```hcl
 cluster_endpoint_private_access      = true
