@@ -28,6 +28,21 @@ output "admin_secret_path" {
   value       = ovh_okms_secret.admin.path
 }
 
+output "prometheus_enabled" {
+  description = "Whether the OVHcloud Prometheus endpoint is enabled for the MySQL service."
+  value       = var.prometheus.enabled
+}
+
+output "prometheus_targets" {
+  description = "Prometheus scrape targets (host and port, one per node), or an empty list when monitoring is disabled. Credentials are only stored in OKMS."
+  value       = local.prometheus_targets
+}
+
+output "prometheus_secret_path" {
+  description = "OKMS path storing the JSON Prometheus scrape credentials, or null when monitoring is disabled."
+  value       = try(ovh_okms_secret.prometheus[0].path, null)
+}
+
 output "mysql_host" {
   description = "MySQL endpoint hostname for TLS connections."
   value       = try(one(local.mysql_endpoints).domain, null)

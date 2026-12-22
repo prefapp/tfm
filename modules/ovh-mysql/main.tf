@@ -148,6 +148,63 @@ resource "ovh_okms_secret" "admin" {
   }
 }
 
+# Enabling the OVHcloud Prometheus endpoint resets the scrape user's password on
+# create and on every update; destroying the resource disables the endpoint.
+resource "ovh_cloud_project_database_prometheus" "prometheus" {
+  count = var.prometheus.enabled ? 1 : 0
+
+  service_name   = local.service_name
+  engine         = "mysql"
+  cluster_id     = ovh_cloud_project_database.mysql.id
+  password_reset = var.prometheus.password_reset
+}
+
+# Deliberately outside the destroy guards: the credentials can be regenerated,
+# and disabling monitoring must not require lifting deletion protection.
+resource "ovh_okms_secret" "prometheus" {
+  count = var.prometheus.enabled ? 1 : 0
+
+  okms_id = data.ovh_okms_resource.kms.id
+  path    = local.prometheus_secret_path
+
+  metadata = {
+    max_versions             = 10
+    deactivate_version_after = "0s"
+    custom_metadata = {
+      managed_by = "ovh-mysql"
+      service    = var.name
+      username   = ovh_cloud_project_database_prometheus.prometheus[0].username
+      type       = "mysql-prometheus"
+    }
+  }
+
+  version = {
+    data = jsonencode({
+      url      = try(local.prometheus_urls[0], null)
+      urls     = join(",", local.prometheus_urls)
+      username = ovh_cloud_project_database_prometheus.prometheus[0].username
+      password = ovh_cloud_project_database_prometheus.prometheus[0].password
+    })
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.prometheus_secret_path != local.admin_secret_path
+      error_message = "prometheus.secret_path must differ from the administrator secret path."
+    }
+
+    precondition {
+      condition     = try(length(trimspace(ovh_cloud_project_database_prometheus.prometheus[0].password)) > 0, false)
+      error_message = "OVHcloud did not return a Prometheus password. Set or change prometheus.password_reset to generate credentials before storing the OKMS secret."
+    }
+
+    precondition {
+      condition     = length(local.prometheus_urls) > 0
+      error_message = "OVHcloud returned no Prometheus targets for the MySQL service."
+    }
+  }
+}
+
 resource "terraform_data" "mysql_deletion_guard" {
   input = {
     deletion_protection = var.deletion_protection

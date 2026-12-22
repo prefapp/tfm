@@ -33,6 +33,12 @@ The OVHcloud-managed administrative MySQL account. The provider maps the `avnadm
 **administrator credential secret**:
 The OKMS secret at the configured path containing a JSON object with the `avnadmin` username and generated password.
 
+**Prometheus endpoint**:
+OVHcloud's optional per-node metrics endpoint for the managed service, scraped over HTTPS with basic authentication and subject to the service's IP restrictions.
+
+**Prometheus credential secret**:
+The OKMS secret, present only while the Prometheus endpoint is enabled, containing a JSON object with the scrape `url`, all node `urls`, `username` and `password`. It is not covered by destroy guards.
+
 **destroy guard**:
 A `terraform_data` resource whose destroy-time provisioner blocks deletion of a managed MySQL resource while `deletion_protection` is enabled.
 
