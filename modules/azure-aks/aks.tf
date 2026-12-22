@@ -54,6 +54,16 @@ module "aks" {
     }
   }
 
+  # Cluster (control plane) identity. Default: system-assigned (previous behaviour).
+  # API Server VNet Integration with a custom VNet requires a user-assigned identity.
+  managed_identities = var.cluster_user_assigned_identity_id == null ? {
+    system_assigned            = true
+    user_assigned_resource_ids = []
+    } : {
+    system_assigned            = false
+    user_assigned_resource_ids = [var.cluster_user_assigned_identity_id]
+  }
+
   name       = "${var.aks_prefix}-aks"
   dns_prefix = var.aks_prefix
 
