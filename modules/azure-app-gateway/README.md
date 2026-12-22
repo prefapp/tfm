@@ -98,6 +98,25 @@ probe:
 
 > **Note:** `port` is only valid for the `Basic`, `Standard_v2` and `WAF_v2` SKUs (see the `azurerm_application_gateway` provider docs).
 
+### Private frontend (optional)
+
+Application Gateway v2 supports one public and one private frontend at the same time, and public and private IPv4 listeners can share the same frontend port. Set `application_gateway.private_frontend_ip_configuration` to add a private frontend with a static IP in the gateway subnet, and point the listeners that must only be reachable from the private network to it:
+
+```yaml
+application_gateway:
+  private_frontend_ip_configuration:
+    name: "appGwPrivateFrontendIpIPv4"
+    private_ip_address: "10.0.1.250"   # must be free in the gateway subnet
+  blocks:
+    my-app:
+      pro:
+        http_listeners:
+          https:
+            frontend_ip_configuration_name: "appGwPrivateFrontendIpIPv4"
+```
+
+When the key is omitted, only the public frontend is created (previous behaviour).
+
 ## File structure
 
 ```
@@ -157,7 +176,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_application_gateway"></a> [application\_gateway](#input\_application\_gateway) | Structured Application Gateway configuration (SKU, autoscale, identity, listeners, `blocks_defaults`, `blocks`, SSL certificates, etc.). See `_examples/comprehensive/values.reference.yaml` for a full shape. | `any` | n/a | yes |
+| <a name="input_application_gateway"></a> [application\_gateway](#input\_application\_gateway) | Structured Application Gateway configuration (SKU, autoscale, identity, listeners, `blocks_defaults`, `blocks`, SSL certificates, optional `private_frontend_ip_configuration` with `name` and static `private_ip_address` in the gateway subnet, etc.). See `_examples/comprehensive/values.reference.yaml` for a full shape. | `any` | n/a | yes |
 | <a name="input_location"></a> [location](#input\_location) | The location/region where the Application Gateway should be created. | `string` | `"westeurope"` | no |
 | <a name="input_public_ip"></a> [public\_ip](#input\_public\_ip) | Public IP for the Application Gateway frontend (`name`, `sku`, `allocation_method`, optional `domain_name_label`, etc.). | `any` | n/a | yes |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | The name of the resource group in which to create the Application Gateway. | `string` | n/a | yes |
