@@ -280,6 +280,19 @@ variable "api_server_authorized_ip_ranges" {
   default     = null
 }
 
+# Cluster identity
+variable "cluster_user_assigned_identity_id" {
+  description = <<-EOT
+    Resource ID of a user-assigned managed identity for the cluster (control plane). When null (default)
+    the cluster keeps a system-assigned identity. Required for API Server VNet Integration with a custom VNet.
+    The identity needs Network Contributor on the node subnet (and on the API server subnet when used).
+    Switching an existing cluster from system-assigned to user-assigned is supported in place; the kubelet
+    identity is not changed.
+  EOT
+  type        = string
+  default     = null
+}
+
 # API Server VNet Integration / private cluster
 # https://learn.microsoft.com/azure/aks/api-server-vnet-integration
 variable "api_server_vnet_integration" {
