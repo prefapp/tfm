@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/prefapp/tfm/compare/aws-eks-v1.7.1...aws-eks-v1.8.0) (2026-12-22)
+
+
+### Features
+
+* **aws-eks:** allow restricting the public API endpoint to a list of CIDR blocks ([#1536](https://github.com/prefapp/tfm/issues/1536)) ([93e0dab](https://github.com/prefapp/tfm/commit/93e0dabf60f373ac76801c38b198bcf30ba57e3e))
+
 ## [1.7.1](https://github.com/prefapp/tfm/compare/aws-eks-v1.7.0...aws-eks-v1.7.1) (2026-11-19)
 
 
