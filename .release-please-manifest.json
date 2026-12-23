@@ -71,7 +71,7 @@
     "modules/ovh-network": "0.3.0",
     "modules/ovh-mks": "0.5.0",
     "modules/ovh-dns-records": "0.1.0",
-    "modules/ovh-mks-access": "0.2.0",
+    "modules/ovh-mks-access": "0.3.0",
     "modules/azure-cognitive-account": "0.1.0",
     "modules/ovh-container-registry": "0.1.0",
     "modules/github-org-secrets-section": "0.2.0",
