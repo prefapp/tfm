@@ -413,3 +413,62 @@ run "access_users_output_lists_generated_usernames" {
     error_message = "access_users exposes the username but never the password."
   }
 }
+
+run "reject_prefix_that_leaves_user_without_access" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-data = { region = "GRA" } }
+    users   = { app = { buckets = { example-data = { access = "read", prefix = "/" } } } }
+  }
+
+  expect_failures = [var.users]
+}
+
+run "reject_empty_prefix" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-data = { region = "GRA" } }
+    users   = { app = { buckets = { example-data = { access = "read", prefix = "" } } } }
+  }
+
+  expect_failures = [var.users]
+}
+
+run "reject_prefix_with_leading_slash_or_wildcard" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-data = { region = "GRA" } }
+    users   = { app = { buckets = { example-data = { access = "read", prefix = "/app" } } } }
+  }
+
+  expect_failures = [var.users]
+}
+
+run "accept_prefix_with_trailing_slash" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-data = { region = "GRA" } }
+    users   = { app = { buckets = { example-data = { access = "read", prefix = "app/" } } } }
+  }
+
+  assert {
+    condition     = jsondecode(ovh_cloud_project_user_s3_policy.policy["app"].policy).Statement[1].Resource[0] == "arn:aws:s3:::example-data/app/*"
+    error_message = "A trailing slash must not be doubled."
+  }
+}

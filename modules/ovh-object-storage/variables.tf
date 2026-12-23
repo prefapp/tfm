@@ -122,7 +122,7 @@ variable "users" {
     S3 users, keyed by a stable identifier. Each user gets one S3 credential, stored in OKMS, and a policy limited to the listed buckets.
     buckets: map of bucket key (from var.buckets) to access level and optional key prefix.
     access: read (list/get), readwrite (adds put and multipart) or readwritedelete (adds delete).
-    prefix: restricts object access to keys under this prefix; bucket-level listing is not restricted.
+    prefix: restricts object access to keys under this prefix; bucket-level listing is not restricted. Omit it (null) for the whole bucket; an empty or '/'-only prefix, a leading '/' or the characters '*' and '?' are rejected because they would leave the user without access or widen it.
     All buckets of one user must share the same region.
   EOT
   type = map(object({
@@ -142,6 +142,17 @@ variable "users" {
   validation {
     condition     = alltrue([for u in values(var.users) : length(u.buckets) > 0])
     error_message = "Every user must have access to at least one bucket."
+  }
+
+  # A prefix such as "" or "/" would produce the resource "<bucket>//*" and "/app" would produce "<bucket>//app/*":
+  # they match only keys that start with "/", so the user would silently lose access. Use null for the whole bucket.
+  validation {
+    condition = alltrue(flatten([for u in values(var.users) : [
+      for b in values(u.buckets) : b.prefix == null ? true : (
+        length(trim(b.prefix, "/ ")) > 0 && !startswith(b.prefix, "/") && !can(regex("[*?]", b.prefix))
+      )
+    ]]))
+    error_message = "users[*].buckets[*].prefix must be null (whole bucket) or a non-empty key prefix that does not start with '/' and has no '*' or '?'."
   }
 
   validation {
