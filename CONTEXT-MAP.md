@@ -117,6 +117,7 @@ is its own context.
 - [ovh-mks-access](./modules/ovh-mks-access/CONTEXT.md) — Kubernetes identities, credentials and RBAC access for an MKS cluster
 - [ovh-mysql](./modules/ovh-mysql/CONTEXT.md) — Managed MySQL service, private-network attachment and databases
 - [ovh-network](./modules/ovh-network/CONTEXT.md) — Public Cloud private network, DHCP subnet and gateway
+- [ovh-object-storage](./modules/ovh-object-storage/CONTEXT.md) — Object Storage buckets, lifecycle rules, S3 users with bucket-scoped policies and their credentials in OKMS
 - [ovh-postgresql](./modules/ovh-postgresql/CONTEXT.md) — Managed PostgreSQL cluster, databases, users, connection pools and OKMS credentials
 
 ### CloudAMQP
