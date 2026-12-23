@@ -98,7 +98,9 @@ resource "ovh_okms_secret" "credential" {
   path    = "${var.secret_path_prefix}/${each.key}"
 
   metadata = {
-    max_versions             = 10
+    max_versions = 10
+    # Updates must name the current version, so a concurrent change is rejected instead of overwritten.
+    cas_required             = true
     deactivate_version_after = "0s"
     custom_metadata = merge(var.secret_custom_metadata, {
       managed_by = "ovh-object-storage"
@@ -161,7 +163,9 @@ resource "ovh_okms_secret" "access" {
   depends_on = [ovh_cloud_project_user_s3_policy.access]
 
   metadata = {
-    max_versions             = 10
+    max_versions = 10
+    # Updates must name the current version, so a concurrent change is rejected instead of overwritten.
+    cas_required             = true
     deactivate_version_after = "0s"
     custom_metadata = merge(var.secret_custom_metadata, {
       managed_by = "ovh-object-storage"

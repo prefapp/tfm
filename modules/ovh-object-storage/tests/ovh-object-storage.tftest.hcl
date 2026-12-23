@@ -182,6 +182,11 @@ run "plans_service_accounts_and_extra_users" {
   }
 
   assert {
+    condition     = alltrue([for s in values(ovh_okms_secret.access) : s.metadata.cas_required]) && alltrue([for s in values(ovh_okms_secret.credential) : s.metadata.cas_required])
+    error_message = "OKMS secrets must require check-and-set so concurrent changes are rejected."
+  }
+
+  assert {
     condition     = toset(keys(ovh_cloud_project_user_s3_policy.access)) == toset(keys(ovh_cloud_project_user.access)) && toset(keys(ovh_cloud_project_user_s3_credential.access)) == toset(keys(ovh_cloud_project_user.access))
     error_message = "Every user needs an S3 credential and an S3 policy; without the policy the credential cannot do anything."
   }
