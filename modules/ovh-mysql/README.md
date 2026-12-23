@@ -15,6 +15,7 @@ By default, every node attaches to an existing private network and subnet discov
 - **Private-by-default access**: Defaults the MySQL IP allow-list to the selected subnet; public-wide CIDRs require explicit opt-in. Empty allow-lists are rejected to avoid preserving stale access rules.
 - **Logical databases**: Creates a set of named databases in the managed service.
 - **Administrator credential storage**: Resets the existing OVH-managed `avnadmin` password and publishes username/password JSON to OKMS.
+- **Optional Prometheus monitoring**: Enables OVHcloud's Prometheus endpoint on demand and publishes the scrape URL(s), username and password to OKMS.
 - **Destroy guards**: Uses `terraform_data` and runner-side `local-exec` to block deletion of the service, managed databases and administrator secret while `deletion_protection` is enabled.
 
 ## Basic Usage
@@ -70,6 +71,19 @@ module "ovh_mysql_production" {
 
 The module manages only the OVH-provided `avnadmin` account; it does not create application users. `avnadmin` has administrator-equivalent privileges and must not be used by applications; create SQL-managed accounts with least privilege through a separate workflow. The `okms_id` input is required and `admin_secret_path` optionally overrides the default path `mysql/<name>/avnadmin`. The default `admin_password_reset = "initial"` resets the OVH-managed password when the account is first managed. Change that value to request later rotations and publish a new OKMS version. MySQL connections accept TLS and the module exposes the project's CA; configure clients to require TLS and verify the server identity. Both Terraform state and plan files can contain the password, so protect them with encryption and access controls.
 
+### Prometheus monitoring
+
+```hcl
+module "ovh_mysql" {
+  # ...
+  prometheus = {
+    enabled = true
+  }
+}
+```
+
+Monitoring is disabled by default. When enabled, the module turns on OVHcloud's Prometheus endpoint and writes a JSON secret to OKMS at `prometheus.secret_path` (default `mysql/<name>/monitoring/prometheus`) with `url` (first node URL, `https://<host>:<port>/metrics`), `urls` (every node URL, comma-separated), `username` and `password`. `urls` and the `prometheus_targets` output are sorted by URL, and `url` is the first of them, so a different API response order changes nothing. Scrape every URL with HTTPS and basic authentication. The endpoint certificate is signed by the Public Cloud project CA, exposed as the `mysql_ca` output; give it to the scraper to verify TLS; the endpoint follows the service's IP restrictions and private-network attachment, so the scraper must reach the database network. The `prometheus_targets` and `prometheus_secret_path` outputs expose the targets and the secret path; the password is only stored in OKMS and Terraform state.
+
 ## Requirements
 
 | Name | Version |
@@ -94,13 +108,17 @@ No modules.
 |------|------|
 | [ovh_cloud_project_database.mysql](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/resources/cloud_project_database) | resource |
 | [ovh_cloud_project_database_database.databases](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/resources/cloud_project_database_database) | resource |
+| [ovh_cloud_project_database_prometheus.prometheus](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/resources/cloud_project_database_prometheus) | resource |
 | [ovh_cloud_project_database_user.admin](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/resources/cloud_project_database_user) | resource |
 | [ovh_okms_secret.admin](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/resources/okms_secret) | resource |
+| [ovh_okms_secret.prometheus](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/resources/okms_secret) | resource |
 | [terraform_data.admin_secret_deletion_guard](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [terraform_data.database_deletion_guard](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [terraform_data.mysql_deletion_guard](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
+| [terraform_data.prometheus_password_reset](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [ovh_cloud_project_database_capabilities.capabilities](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/data-sources/cloud_project_database_capabilities) | data source |
 | [ovh_cloud_project_database_certificates.ca](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/data-sources/cloud_project_database_certificates) | data source |
+| [ovh_cloud_project_database_prometheus.prometheus](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/data-sources/cloud_project_database_prometheus) | data source |
 | [ovh_cloud_project_network_private_subnets.subnets](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/data-sources/cloud_project_network_private_subnets) | data source |
 | [ovh_cloud_project_network_privates.networks](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/data-sources/cloud_project_network_privates) | data source |
 | [ovh_cloud_projects.projects](https://registry.terraform.io/providers/ovh/ovh/2.25.0/docs/data-sources/cloud_projects) | data source |
@@ -130,6 +148,7 @@ No modules.
 | <a name="input_plan"></a> [plan](#input\_plan) | MySQL plan: essential (1 node), discovery (1 node), production (2 nodes), or advanced (3 nodes). | `string` | n/a | yes |
 | <a name="input_project_id"></a> [project\_id](#input\_project\_id) | Optional Public Cloud project ID or service\_name; takes precedence over project\_name. | `string` | `null` | no |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Optional Public Cloud project name; matched against OVHcloud project\_name and description. | `string` | `null` | no |
+| <a name="input_prometheus"></a> [prometheus](#input\_prometheus) | Optional OVHcloud Prometheus endpoint. When enabled, the scrape credentials are published as JSON (url, urls, username, password) to OKMS at secret\_path, defaulting to mysql/<name>/monitoring/prometheus. Change password\_reset to rotate the password. | <pre>object({<br/>    enabled        = optional(bool, false)<br/>    password_reset = optional(string, "initial")<br/>    secret_path    = optional(string)<br/>  })</pre> | `{}` | no |
 | <a name="input_region"></a> [region](#input\_region) | OVHcloud MySQL region where all service nodes are deployed. | `string` | n/a | yes |
 | <a name="input_subnet_cidr"></a> [subnet\_cidr](#input\_subnet\_cidr) | CIDR of the existing subnet to attach and, by default, allow through the MySQL IP restriction list. Required when use\_private\_network is true. | `string` | `null` | no |
 | <a name="input_use_private_network"></a> [use\_private\_network](#input\_use\_private\_network) | Attach every MySQL node to an existing private network and subnet. Set false explicitly for a service without private-network attachment. | `bool` | `true` | no |
@@ -149,6 +168,9 @@ No modules.
 | <a name="output_mysql_status"></a> [mysql\_status](#output\_mysql\_status) | Current service status reported by OVHcloud. |
 | <a name="output_node_count"></a> [node\_count](#output\_node\_count) | Number of nodes created for the selected MySQL plan. |
 | <a name="output_private_network_id"></a> [private\_network\_id](#output\_private\_network\_id) | Regional OpenStack ID of the attached private network, or null when private networking is disabled. |
+| <a name="output_prometheus_enabled"></a> [prometheus\_enabled](#output\_prometheus\_enabled) | Whether the OVHcloud Prometheus endpoint is enabled for the MySQL service. |
+| <a name="output_prometheus_secret_path"></a> [prometheus\_secret\_path](#output\_prometheus\_secret\_path) | OKMS path storing the JSON Prometheus scrape credentials, or null when monitoring is disabled. |
+| <a name="output_prometheus_targets"></a> [prometheus\_targets](#output\_prometheus\_targets) | Prometheus scrape targets (host and port, one per node, sorted by URL), or an empty list when monitoring is disabled. Credentials are only stored in OKMS. |
 | <a name="output_service_name"></a> [service\_name](#output\_service\_name) | OVHcloud Public Cloud service name resolved for the selected project. |
 | <a name="output_subnet_id"></a> [subnet\_id](#output\_subnet\_id) | ID of the attached private subnet, or null when private networking is disabled. |
 
@@ -160,6 +182,8 @@ The module manages these Terraform resources (addresses assume the caller names 
 - Databases: `module.ovh_mysql.ovh_cloud_project_database_database.databases["<database-name>"]`
 - OVH-managed administrator: `module.ovh_mysql.ovh_cloud_project_database_user.admin`
 - OKMS administrator secret: `module.ovh_mysql.ovh_okms_secret.admin`
+- Prometheus endpoint, when enabled: `module.ovh_mysql.ovh_cloud_project_database_prometheus.prometheus[0]`
+- OKMS Prometheus secret, when enabled: `module.ovh_mysql.ovh_okms_secret.prometheus[0]`
 
 Import an existing MySQL service with `<service_name>/mysql/<cluster_id>`:
 
@@ -179,6 +203,8 @@ Import the OVH-managed administrator user with `<service_name>/mysql/<cluster_id
 terraform import 'module.ovh_mysql.ovh_cloud_project_database_user.admin' '<service_name>/mysql/<cluster_id>/<user_id>'
 ```
 
+Do not import the Prometheus endpoint. To adopt an endpoint that is already enabled outside Terraform, set `prometheus.enabled = true`: creating the resource enables the endpoint and resets its password even if it was already enabled, so the module publishes a working password.
+
 The OVH provider does not document import for `ovh_okms_secret`; create the managed secret through this module or manage/import it outside this module before adoption.
 
 Destroying the module deletes all managed databases and the MySQL service, including any data and backups retained by OVHcloud. It does not delete the Public Cloud project, private network, subnet or gateway. With `deletion_protection = true`, the module's `terraform_data` destroy guards run `local-exec` and fail before Terraform deletes each guarded database, service, or administrator secret. This behavior has been confirmed in a Firestartr TFWorkspace running OpenTofu: the runner executed all three guards and each returned a non-zero exit status. OVHcloud's native deletion protection also rejects service deletion. To permit deletion, set `deletion_protection = false` and apply that change first; then run destroy. The destroy provisioners require a POSIX-compatible shell on the Terraform runner. A failed provisioner blocks its dependent resource, but Terraform may still delete independent resources in parallel, so this is not an all-or-nothing transaction. Keep the module configuration and guard resources present until destroy is complete.
@@ -193,6 +219,8 @@ The module maps `avnadmin` to OVHcloud's pre-existing administrator and resets i
 
 The default `admin_password_reset = "initial"` ensures the existing administrator's password is reset when the resource is first managed. Changing `admin_password_reset` later requests another reset and publishes a new OKMS secret version. The password is not exported as a Terraform output. However, the OVH user resource password and OKMS `version.data` are stored in Terraform state; encrypt the state and restrict access to state and plan files. OKMS retains prior versions according to its secret metadata.
 
+The Prometheus endpoint resets its password when it is created. Changing `prometheus.password_reset` replaces the endpoint (it is disabled and re-enabled, briefly interrupting scrapes) because provider v2.25.0 would otherwise plan the OKMS secret with the previous password; the new password is then published as a new OKMS secret version. Scrape targets are read after the service is updated, so scaling the plan publishes the new node URLs in the same apply; any pending service change may also publish a new, possibly identical, OKMS version. Setting `prometheus.enabled = false` disables the endpoint in OVHcloud and deletes its OKMS secret; it never affects database data. The Prometheus secret is deliberately not covered by `deletion_protection` because its credentials can be regenerated at any time. Like the administrator password, the Prometheus password is stored in Terraform state.
+
 The administrator is for operations and must not be used as an application identity. OVHcloud API-created users receive administrator-equivalent privileges; least-privilege application users require SQL management outside this module.
 
 MySQL's OVHcloud connection URI uses TLS, but the server also accepts unencrypted connections. Require TLS in every client; use the exposed project CA for server verification, and configure SQL-managed application accounts to require SSL where appropriate. The CA is shared by Public Cloud Databases services in the project.
@@ -202,14 +230,14 @@ The module requires at least one effective IP restriction. An empty `ip_restrict
 ## Examples
 
 - [Discovery with private network](https://github.com/prefapp/tfm/tree/main/modules/ovh-mysql/_examples/discovery-private-network) — one-node MySQL service, private subnet access and one logical database.
-- [Production HA](https://github.com/prefapp/tfm/tree/main/modules/ovh-mysql/_examples/production-ha) — two-node service, advanced settings and backups in two regions.
+- [Production HA](https://github.com/prefapp/tfm/tree/main/modules/ovh-mysql/_examples/production-ha) — two-node service, advanced settings, backups in two regions and Prometheus monitoring.
 
 ## Resources
 
 - **OVHcloud MySQL capabilities**: [Plans, versions, flavors, storage and supported regions](https://docs.ovhcloud.com/en/guides/public-cloud/databases/mysql-capabilities.md); [project database availability API](https://docs.ovhcloud.com/en/guides/public-cloud/databases/getting-started.md)
 - **OVHcloud MySQL connections and users**: [Network access and user privileges](https://docs.ovhcloud.com/en/guides/public-cloud/databases/mysql-prepare-for-incoming-connections/)
 - **OVHcloud deletion protection**: [Managed database deletion protection](https://docs.ovhcloud.com/en/guides/public-cloud/databases/databases-deletion-protection/)
-- **OVHcloud Terraform provider**: [`ovh_cloud_project_database`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_database), [`ovh_cloud_project_database_database`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_database\_database), [`ovh_cloud_project_database_capabilities`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_project_database_capabilities), and [`ovh_cloud_project_database_certificates`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_project_database_certificates)
+- **OVHcloud Terraform provider**: [`ovh_cloud_project_database`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_database), [`ovh_cloud_project_database_database`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_database\_database), [`ovh_cloud_project_database_prometheus`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_database\_prometheus), [`ovh_cloud_project_database_capabilities`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_project_database_capabilities), and [`ovh_cloud_project_database_certificates`](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_project_database_certificates)
 - **OVHcloud private network module**: [`ovh-network`](https://github.com/prefapp/tfm/tree/main/modules/ovh-network)
 
 ## Support
