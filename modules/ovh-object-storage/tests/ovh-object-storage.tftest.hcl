@@ -167,6 +167,15 @@ run "plans_service_accounts_and_extra_users" {
     error_message = "All users need the objectstore_operator role."
   }
 
+  # OVHcloud rejects policy actions outside its supported list (for example s3:GetObjectVersion).
+  assert {
+    condition = alltrue([
+      for p in values(ovh_cloud_project_user_s3_policy.access) :
+      !anytrue([for a in flatten(jsondecode(p.policy).Statement[*].Action) : contains(["s3:GetObjectVersion", "s3:DeleteObjectVersion"], a)])
+    ])
+    error_message = "Policies must not use actions that the OVHcloud API does not accept."
+  }
+
   assert {
     condition     = !contains(jsondecode(ovh_cloud_project_user_s3_policy.access["example-vault-data/sa/ro"].policy).Statement[1].Action, "s3:PutObject") && contains(jsondecode(ovh_cloud_project_user_s3_policy.access["example-vault-data/sa/rw"].policy).Statement[1].Action, "s3:PutObject")
     error_message = "-ro must not allow writes and -rw must."

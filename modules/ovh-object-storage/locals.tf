@@ -13,9 +13,9 @@ locals {
   buckets_with_lifecycle = { for key, b in var.buckets : key => b if length(b.lifecycle_rules) > 0 }
 
   user_actions = {
-    read            = ["s3:GetObject", "s3:GetObjectVersion"]
-    readwrite       = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
-    readwritedelete = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts", "s3:DeleteObject", "s3:DeleteObjectVersion"]
+    read            = ["s3:GetObject"]
+    readwrite       = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
+    readwritedelete = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts", "s3:DeleteObject"]
   }
   bucket_actions = ["s3:ListBucket", "s3:ListBucketVersions", "s3:ListBucketMultipartUploads", "s3:GetBucketLocation"]
 
