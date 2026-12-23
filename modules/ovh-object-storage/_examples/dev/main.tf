@@ -7,7 +7,7 @@ module "ovh_object_storage" {
   buckets = {
     "example-remote" = {
       region     = "GRA"
-      versioning = true
+      versioning = "ENABLED"
       lifecycle_rules = [{
         id                          = "config-noncurrent"
         filter                      = { prefix = "config/" }

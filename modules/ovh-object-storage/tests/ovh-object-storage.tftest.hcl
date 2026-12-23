@@ -34,7 +34,7 @@ variables {
   buckets = {
     "example-remote" = {
       region     = "GRA"
-      versioning = true
+      versioning = "ENABLED"
       lifecycle_rules = [{
         id                          = "config"
         filter                      = { prefix = "app/config/" }
@@ -237,7 +237,7 @@ run "reject_zero_lifecycle_values" {
     buckets = {
       example-data = {
         region     = "GRA"
-        versioning = true
+        versioning = "ENABLED"
         lifecycle_rules = [{
           id                          = "bad"
           noncurrent_expiration_days  = 1
@@ -246,6 +246,20 @@ run "reject_zero_lifecycle_values" {
       }
     }
     users = {}
+  }
+
+  expect_failures = [var.buckets]
+}
+
+run "reject_invalid_versioning_status" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-data = { region = "GRA", versioning = "true" } }
+    users   = {}
   }
 
   expect_failures = [var.buckets]

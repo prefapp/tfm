@@ -34,7 +34,7 @@ variable "buckets" {
   description = <<-EOT
     Object Storage buckets, keyed by a stable identifier. The bucket name defaults to the key.
     region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).
-    versioning: enables bucket versioning.
+    versioning: bucket versioning status, ENABLED, SUSPENDED or DISABLED (default). S3 does not allow removing versioning once it was enabled: to stop versioning an already versioned bucket set SUSPENDED, never DISABLED.
     encryption: server-side encryption algorithm, AES256 or PLAINTEXT.
     service_accounts_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret_path_prefix>/<bucket name>/sa/ro and /rw.
     extra_users: existing Public Cloud users that get access to this bucket, as a map of username (for example user-AbCd1234) to ro (read) or rw (read, write, delete). The module neither creates nor changes these users and stores no credentials for them: each user must already have the objectstore_operator role and signs in with its own credentials. A user has one S3 policy, which the module sets (replacing any previous one) with a statement per bucket, so declare all the buckets of a user in the same module instance.
@@ -43,7 +43,7 @@ variable "buckets" {
   type = map(object({
     name                    = optional(string)
     region                  = string
-    versioning              = optional(bool, false)
+    versioning              = optional(string, "DISABLED")
     encryption              = optional(string, "AES256")
     tags                    = optional(map(string), {})
     service_accounts_create = optional(bool, false)
@@ -67,6 +67,11 @@ variable "buckets" {
   validation {
     condition     = alltrue([for b in values(var.buckets) : b.region == upper(b.region)])
     error_message = "Bucket regions must be upper-case (for example GRA or EU-WEST-PAR)."
+  }
+
+  validation {
+    condition     = alltrue([for b in values(var.buckets) : contains(["ENABLED", "SUSPENDED", "DISABLED"], b.versioning)])
+    error_message = "Bucket versioning must be ENABLED, SUSPENDED or DISABLED."
   }
 
   validation {
@@ -108,10 +113,10 @@ variable "buckets" {
   validation {
     condition = alltrue(flatten([
       for b in values(var.buckets) : [
-        for r in b.lifecycle_rules : b.versioning || (r.noncurrent_expiration_days == null && r.noncurrent_versions_to_keep == null)
+        for r in b.lifecycle_rules : b.versioning != "DISABLED" || (r.noncurrent_expiration_days == null && r.noncurrent_versions_to_keep == null)
       ]
     ]))
-    error_message = "Noncurrent-version lifecycle settings require versioning = true on the bucket."
+    error_message = "Noncurrent-version lifecycle settings require versioning to be ENABLED or SUSPENDED on the bucket."
   }
 
   validation {

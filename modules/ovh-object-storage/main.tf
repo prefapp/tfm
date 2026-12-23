@@ -31,7 +31,7 @@ resource "ovh_cloud_storage_object_bucket" "bucket" {
   }
 
   versioning = {
-    status = each.value.versioning ? "ENABLED" : "DISABLED"
+    status = each.value.versioning
   }
 
   lifecycle {

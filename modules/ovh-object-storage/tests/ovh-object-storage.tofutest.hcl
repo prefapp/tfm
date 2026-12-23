@@ -56,7 +56,7 @@ variables {
   buckets = {
     "example-remote" = {
       region     = "GRA"
-      versioning = true
+      versioning = "ENABLED"
       lifecycle_rules = [{
         id                          = "config"
         filter                      = { prefix = "app/config/" }
@@ -611,7 +611,7 @@ run "reject_zero_lifecycle_values" {
     buckets = {
       example-data = {
         region     = "GRA"
-        versioning = true
+        versioning = "ENABLED"
         lifecycle_rules = [{
           id                          = "bad"
           noncurrent_expiration_days  = 1
@@ -623,4 +623,62 @@ run "reject_zero_lifecycle_values" {
   }
 
   expect_failures = [var.buckets]
+}
+
+run "reject_invalid_versioning_status" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-data = { region = "GRA", versioning = "true" } }
+    users   = {}
+  }
+
+  expect_failures = [var.buckets]
+}
+
+run "suspended_versioning_is_sent_and_allows_noncurrent_rules" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = {
+      example-data = {
+        region     = "GRA"
+        versioning = "SUSPENDED"
+        lifecycle_rules = [{
+          id                          = "old-versions"
+          noncurrent_expiration_days  = 1
+          noncurrent_versions_to_keep = 3
+        }]
+      }
+    }
+    users = {}
+  }
+
+  assert {
+    condition     = ovh_cloud_storage_object_bucket.bucket["example-data"].versioning.status == "SUSPENDED"
+    error_message = "SUSPENDED must be passed to the provider, not DISABLED."
+  }
+}
+
+run "versioning_is_disabled_by_default" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-data = { region = "GRA" } }
+    users   = {}
+  }
+
+  assert {
+    condition     = ovh_cloud_storage_object_bucket.bucket["example-data"].versioning.status == "DISABLED"
+    error_message = "Versioning defaults to DISABLED."
+  }
 }

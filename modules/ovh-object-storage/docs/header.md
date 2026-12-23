@@ -10,7 +10,7 @@ Buckets, users and their grants are plain maps. Adding another environment, or a
 
 ## Key Features
 
-- **Buckets**: Name (defaults to the map key), region, AES256 encryption, versioning and tags.
+- **Buckets**: Name (defaults to the map key), region, AES256 encryption, versioning (`ENABLED`, `SUSPENDED` or `DISABLED`) and tags. A bucket that was ever versioned can only be suspended, not disabled.
 - **Lifecycle rules**: Current-version expiration, noncurrent-version expiration keeping the newest N versions, and incomplete multipart cleanup.
 - **Least-privilege users**: `read`, `readwrite` or `readwritedelete` per bucket, with an optional key prefix.
 - **Service accounts** (`service_accounts_create`, per bucket, default `false`): creates two users per bucket, described as `<bucket>-ro` (read-only policy) and `<bucket>-rw` (read, write, delete), with the `objectstore_operator` role and S3 keys. OVHcloud generates the actual usernames (`user-xxxx`); the `access_users` output lists them. Each user has its own JSON secret in OKMS at `<secret_path_prefix>/<bucket>/sa/ro` and `/rw`, with the S3 keys, bucket, region and endpoint. The OpenStack username and password are not published.
@@ -50,7 +50,7 @@ module "ovh_object_storage" {
   buckets = {
     "example-config" = {
       region                  = "GRA"
-      versioning              = true
+      versioning              = "ENABLED"
       service_accounts_create = true
       lifecycle_rules = [{
         id                          = "config-noncurrent"
