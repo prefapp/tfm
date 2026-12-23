@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/prefapp/tfm/compare/ovh-postgresql-v0.4.0...ovh-postgresql-v0.5.0) (2026-12-23)
+
+
+### Features
+
+* **ovh-postgresql:** add optional Prometheus monitoring with OKMS credentials ([#1540](https://github.com/prefapp/tfm/issues/1540)) ([91e9a3c](https://github.com/prefapp/tfm/commit/91e9a3cf6e386003f35e04311f3c0a547def3e2b))
+
 ## [0.4.0](https://github.com/prefapp/tfm/compare/ovh-postgresql-v0.3.0...ovh-postgresql-v0.4.0) (2026-12-14)
 
 
