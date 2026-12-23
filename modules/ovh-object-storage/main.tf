@@ -2,8 +2,10 @@ resource "ovh_cloud_project_user" "user" {
   for_each = var.users
 
   service_name = local.resource_service_name
-  description  = coalesce(each.value.description, "S3 user ${each.key}")
-  role_names   = ["objectstore_operator"]
+  # Fixed label: OVHcloud cannot update a user's description, so any change replaces the user and its S3 keys.
+  # users[*].description is stored in the metadata of the OKMS secret instead.
+  description = "S3 user ${each.key}"
+  role_names  = ["objectstore_operator"]
 
   lifecycle {
     precondition {
@@ -39,6 +41,27 @@ resource "ovh_cloud_storage_object_bucket" "bucket" {
       condition     = local.service_name != null
       error_message = "Could not find exactly one OVHcloud Public Cloud project. Check project_id or project_name; project_id takes precedence."
     }
+  }
+}
+
+# Depends on the bucket, so it is destroyed first and stops the apply before the bucket is touched.
+resource "terraform_data" "bucket_deletion_guard" {
+  for_each = ovh_cloud_storage_object_bucket.bucket
+
+  # The arguments that make the provider replace the bucket.
+  triggers_replace = "${each.value.service_name}/${each.value.region}/${each.value.name}"
+  input = {
+    deletion_protection = var.deletion_protection
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = <<-EOT
+      if [ "${self.input.deletion_protection}" = "true" ]; then
+        printf '%s\n' 'Refusing to delete an Object Storage bucket because deletion_protection is enabled.' >&2
+        exit 1
+      fi
+    EOT
   }
 }
 
@@ -103,7 +126,7 @@ resource "ovh_okms_secret" "credential" {
     # version in `cas`, which a module cannot compute.
     cas_required             = false
     deactivate_version_after = "0s"
-    custom_metadata = merge(var.secret_custom_metadata, {
+    custom_metadata = merge(var.secret_custom_metadata, each.value.description == null ? {} : { description = each.value.description }, {
       managed_by = "ovh-object-storage"
       user       = each.key
       type       = "s3-credential"

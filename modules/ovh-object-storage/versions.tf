@@ -3,7 +3,7 @@ terraform {
   required_providers {
     ovh = {
       source  = "ovh/ovh"
-      version = "~> 2.25"
+      version = "~> 2.26" # ovh_cloud_storage_object_bucket_lifecycle was added in 2.26.0
     }
   }
 }

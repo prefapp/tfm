@@ -252,6 +252,10 @@ run "secrets_do_not_publish_openstack_login" {
     ovh = ovh.mock
   }
 
+  variables {
+    deletion_protection = false # the test destroys what it applies
+  }
+
   # Username and password allow signing in to OpenStack and doing more than S3; they must not be published.
   assert {
     condition = alltrue([
@@ -419,8 +423,9 @@ run "access_users_output_lists_generated_usernames" {
   }
 
   variables {
-    buckets = { "example-data" = { region = "GRA", service_accounts_create = true } }
-    users   = {}
+    deletion_protection = false # the test destroys what it applies
+    buckets             = { "example-data" = { region = "GRA", service_accounts_create = true } }
+    users               = {}
   }
 
   assert {
@@ -680,5 +685,56 @@ run "versioning_is_disabled_by_default" {
   assert {
     condition     = ovh_cloud_storage_object_bucket.bucket["example-data"].versioning.status == "DISABLED"
     error_message = "Versioning defaults to DISABLED."
+  }
+}
+
+run "user_description_goes_to_secret_metadata" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    users = {
+      app = {
+        description = "Free text"
+        buckets     = { "example-remote" = { access = "read" } }
+      }
+      reader = { buckets = { "example-remote" = { access = "read" } } }
+    }
+  }
+
+  # OVHcloud cannot update a user's description: sending the free text would rotate the S3 keys on every edit.
+  assert {
+    condition     = ovh_cloud_project_user.user["app"].description == "S3 user app"
+    error_message = "The OVHcloud description must not depend on users[*].description."
+  }
+
+  assert {
+    condition     = ovh_okms_secret.credential["app"].metadata.custom_metadata["description"] == "Free text"
+    error_message = "users[*].description must be stored in the secret metadata."
+  }
+
+  assert {
+    condition     = !contains(keys(ovh_okms_secret.credential["reader"].metadata.custom_metadata), "description")
+    error_message = "Users without description must not get the metadata key."
+  }
+}
+
+run "buckets_are_protected_from_deletion_by_default" {
+  command = plan
+
+  providers = {
+    ovh = ovh.mock
+  }
+
+  assert {
+    condition     = toset(keys(terraform_data.bucket_deletion_guard)) == toset(keys(var.buckets))
+    error_message = "Every bucket must have a deletion guard."
+  }
+
+  assert {
+    condition     = alltrue([for g in terraform_data.bucket_deletion_guard : g.input.deletion_protection])
+    error_message = "deletion_protection must be enabled by default."
   }
 }
