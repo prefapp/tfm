@@ -1,3 +1,6 @@
+# Terraform cannot mock ovh_cloud_projects, so only the checks that fail at variable validation run here.
+# The tofutest file with the same name runs the full suite under OpenTofu.
+
 mock_provider "ovh" {
   alias = "mock"
 
@@ -55,38 +58,6 @@ variables {
   }
 }
 
-run "plans_buckets_users_and_secrets" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  assert {
-    condition     = length(ovh_cloud_storage_object_bucket.bucket) == 2
-    error_message = "Expected two buckets."
-  }
-
-  assert {
-    condition     = length(ovh_cloud_storage_object_bucket_lifecycle.lifecycle) == 1
-    error_message = "Only the bucket with lifecycle rules should get a lifecycle configuration."
-  }
-
-  assert {
-    condition     = length(ovh_okms_secret.credential) == 2
-    error_message = "Expected one OKMS secret per user."
-  }
-
-  assert {
-    condition     = jsondecode(ovh_cloud_project_user_s3_policy.policy["vault"].policy).Statement[1].Resource[0] == "arn:aws:s3:::example-vault-data/vault/*"
-    error_message = "The prefix must restrict the object resource."
-  }
-
-  assert {
-    condition     = !contains(jsondecode(ovh_cloud_project_user_s3_policy.policy["example-service"].policy).Statement[1].Action, "s3:PutObject")
-    error_message = "read access must not allow writes."
-  }
-}
-
 run "reject_noncurrent_without_versioning" {
   command = plan
   providers = {
@@ -133,24 +104,8 @@ run "reject_unknown_bucket_reference" {
     users = { u = { buckets = { missing = { access = "read" } } } }
   }
 
-  expect_failures = [var.users]
-}
-
-run "reject_mixed_region_user" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = {
-      bucket-a = { region = "GRA" }
-      bucket-b = { region = "EU-WEST-PAR" }
-    }
-    users = { u = { buckets = { bucket-a = { access = "read" }, bucket-b = { access = "read" } } } }
-  }
-
-  expect_failures = [ovh_cloud_project_user.user["u"]]
+  # Terraform also evaluates the project precondition (the project list cannot be mocked here).
+  expect_failures = [var.users, ovh_cloud_storage_object_bucket.bucket, ovh_cloud_project_user.access]
 }
 
 run "reject_invalid_access" {
@@ -163,170 +118,8 @@ run "reject_invalid_access" {
     users = { u = { buckets = { "example-vault-data" = { access = "admin" } } } }
   }
 
-  expect_failures = [var.users]
-}
-
-run "plans_service_accounts" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  assert {
-    condition = toset(keys(ovh_cloud_project_user.access)) == toset([
-      "example-vault-data/sa/ro", "example-vault-data/sa/rw",
-    ])
-    error_message = "Expected -ro and -rw users for the service accounts only; extra users are not created."
-  }
-
-  assert {
-    condition     = ovh_cloud_project_user.access["example-vault-data/sa/ro"].description == "example-vault-data-ro"
-    error_message = "Unexpected user names."
-  }
-
-  assert {
-    condition     = alltrue([for u in values(ovh_cloud_project_user.access) : toset(u.role_names) == toset(["objectstore_operator"])])
-    error_message = "All users need the objectstore_operator role."
-  }
-
-  # OVHcloud rejects policy actions outside its supported list (for example s3:GetObjectVersion).
-  assert {
-    condition = alltrue([
-      for p in concat(values(ovh_cloud_project_user_s3_policy.access), values(ovh_cloud_project_user_s3_policy.extra)) :
-      !anytrue([for a in flatten(jsondecode(p.policy).Statement[*].Action) : contains(["s3:GetObjectVersion", "s3:DeleteObjectVersion"], a)])
-    ])
-    error_message = "Policies must not use actions that the OVHcloud API does not accept."
-  }
-
-  assert {
-    condition     = !contains(jsondecode(ovh_cloud_project_user_s3_policy.access["example-vault-data/sa/ro"].policy).Statement[1].Action, "s3:PutObject") && contains(jsondecode(ovh_cloud_project_user_s3_policy.access["example-vault-data/sa/rw"].policy).Statement[1].Action, "s3:PutObject")
-    error_message = "-ro must not allow writes and -rw must."
-  }
-
-  assert {
-    condition     = !anytrue([for s in values(ovh_okms_secret.access) : s.metadata.cas_required]) && !anytrue([for s in values(ovh_okms_secret.credential) : s.metadata.cas_required])
-    error_message = "OKMS secrets must not require check-and-set: OVHcloud then rejects every update that does not pass cas."
-  }
-
-  assert {
-    condition     = toset(keys(ovh_cloud_project_user_s3_policy.access)) == toset(keys(ovh_cloud_project_user.access)) && toset(keys(ovh_cloud_project_user_s3_credential.access)) == toset(keys(ovh_cloud_project_user.access))
-    error_message = "Every user needs an S3 credential and an S3 policy; without the policy the credential cannot do anything."
-  }
-
-  assert {
-    condition = toset(values(ovh_okms_secret.access)[*].path) == toset([
-      "object-storage/example-vault-data/sa/ro", "object-storage/example-vault-data/sa/rw",
-    ])
-    error_message = "Expected one OKMS secret per ro and rw user, so each can get its own OKMS permissions."
-  }
-}
-
-run "secrets_do_not_publish_openstack_login" {
-  command = apply
-  providers = {
-    ovh = ovh.mock
-  }
-
-  # Username and password allow signing in to OpenStack and doing more than S3; they must not be published.
-  assert {
-    condition = alltrue([
-      for s in values(ovh_okms_secret.access) :
-      !anytrue([for k in ["username", "password", "user_id"] : contains(keys(jsondecode(s.version.data)), k)])
-    ])
-    error_message = "Secrets must not contain the OpenStack username, password or user id."
-  }
-
-  assert {
-    condition = alltrue([
-      for s in values(ovh_okms_secret.access) :
-      alltrue([for k in ["access_key_id", "secret_access_key", "bucket", "region", "endpoint"] : contains(keys(jsondecode(s.version.data)), k)])
-    ])
-    error_message = "Secrets must keep the S3 access keys, bucket, region and endpoint."
-  }
-}
-
-run "extra_users_get_one_policy_and_no_secret" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = {
-      "example-remote"     = { region = "GRA", extra_users = { "user-existing" = "ro" } }
-      "example-vault-data" = { region = "GRA", extra_users = { "user-existing" = "rw" } }
-    }
-    users = {}
-  }
-
-  assert {
-    condition     = keys(ovh_cloud_project_user_s3_policy.extra) == ["user-existing"] && length(ovh_cloud_project_user.access) == 0 && length(ovh_okms_secret.access) == 0
-    error_message = "An existing user gets a single policy and no user or secret is created."
-  }
-
-  assert {
-    condition     = length(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement) == 4
-    error_message = "The policy needs a bucket and an objects statement per bucket."
-  }
-
-  assert {
-    condition     = length(distinct(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[*].Sid)) == 4
-    error_message = "Statement ids must be unique."
-  }
-
-  assert {
-    condition = (
-      !contains(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[1].Action, "s3:PutObject") &&
-      jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[1].Resource[0] == "arn:aws:s3:::example-remote/*" &&
-      contains(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[3].Action, "s3:DeleteObject")
-    )
-    error_message = "ro must be read-only and rw must allow writes and deletes, each on its own bucket."
-  }
-}
-
-run "reject_extra_user_that_does_not_exist" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = { example-bucket = { region = "GRA", extra_users = { "user-missing" = "ro" } } }
-    users   = {}
-  }
-
-  expect_failures = [ovh_cloud_project_user_s3_policy.extra["user-missing"]]
-}
-
-run "reject_extra_user_without_objectstore_role" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = { example-bucket = { region = "GRA", extra_users = { "user-norole" = "rw" } } }
-    users   = {}
-  }
-
-  expect_failures = [ovh_cloud_project_user_s3_policy.extra["user-norole"]]
-}
-
-run "no_accounts_by_default" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = { bucket-b = { region = "GRA" } }
-    users   = {}
-  }
-
-  assert {
-    condition     = length(ovh_cloud_project_user.access) == 0 && length(ovh_okms_secret.access) == 0
-    error_message = "No service accounts or extra users unless requested."
-  }
+  # Terraform also evaluates the project precondition (the project list cannot be mocked here).
+  expect_failures = [var.users, ovh_cloud_storage_object_bucket.bucket, ovh_cloud_project_user.access]
 }
 
 run "reject_invalid_extra_user" {
@@ -357,63 +150,6 @@ run "reject_invalid_extra_user_mode" {
   expect_failures = [var.buckets]
 }
 
-run "unique_statement_ids_for_similar_bucket_keys" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = {
-      "logs-prod" = { region = "GRA" }
-      "logsprod"  = { region = "GRA" }
-    }
-    users = {
-      app = {
-        buckets = {
-          "logs-prod" = { access = "read" }
-          "logsprod"  = { access = "readwrite" }
-        }
-      }
-    }
-  }
-
-  assert {
-    condition = (
-      length(jsondecode(ovh_cloud_project_user_s3_policy.policy["app"].policy).Statement) == 4 &&
-      length(distinct(jsondecode(ovh_cloud_project_user_s3_policy.policy["app"].policy).Statement[*].Sid)) == 4
-    )
-    error_message = "Bucket keys that differ only in punctuation must still get unique statement ids."
-  }
-}
-
-run "access_users_output_lists_generated_usernames" {
-  command = apply
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = { "example-data" = { region = "GRA", service_accounts_create = true } }
-    users   = {}
-  }
-
-  assert {
-    condition     = jsonencode(sort(keys(output.access_users))) == "[\"example-data/sa/ro\",\"example-data/sa/rw\"]"
-    error_message = "access_users must list one entry per service account."
-  }
-
-  assert {
-    condition     = output.access_users["example-data/sa/ro"].description == "example-data-ro"
-    error_message = "access_users must carry the description."
-  }
-
-  assert {
-    condition     = can(output.access_users["example-data/sa/ro"].username) && !can(output.access_users["example-data/sa/ro"].password)
-    error_message = "access_users exposes the username but never the password."
-  }
-}
-
 run "reject_prefix_that_leaves_user_without_access" {
   command = plan
   providers = {
@@ -425,7 +161,8 @@ run "reject_prefix_that_leaves_user_without_access" {
     users   = { app = { buckets = { example-data = { access = "read", prefix = "/" } } } }
   }
 
-  expect_failures = [var.users]
+  # Terraform also evaluates the project precondition (the project list cannot be mocked here).
+  expect_failures = [var.users, ovh_cloud_storage_object_bucket.bucket]
 }
 
 run "reject_empty_prefix" {
@@ -439,7 +176,8 @@ run "reject_empty_prefix" {
     users   = { app = { buckets = { example-data = { access = "read", prefix = "" } } } }
   }
 
-  expect_failures = [var.users]
+  # Terraform also evaluates the project precondition (the project list cannot be mocked here).
+  expect_failures = [var.users, ovh_cloud_storage_object_bucket.bucket]
 }
 
 run "reject_prefix_with_leading_slash_or_wildcard" {
@@ -453,38 +191,8 @@ run "reject_prefix_with_leading_slash_or_wildcard" {
     users   = { app = { buckets = { example-data = { access = "read", prefix = "/app" } } } }
   }
 
-  expect_failures = [var.users]
-}
-
-run "accept_prefix_with_trailing_slash" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    buckets = { example-data = { region = "GRA" } }
-    users   = { app = { buckets = { example-data = { access = "read", prefix = "app/" } } } }
-  }
-
-  assert {
-    condition     = jsondecode(ovh_cloud_project_user_s3_policy.policy["app"].policy).Statement[1].Resource[0] == "arn:aws:s3:::example-data/app/*"
-    error_message = "A trailing slash must not be doubled."
-  }
-}
-
-run "reject_unknown_project_name" {
-  command = plan
-  providers = {
-    ovh = ovh.mock
-  }
-
-  variables {
-    project_id   = null
-    project_name = "unknown-project"
-  }
-
-  expect_failures = [ovh_cloud_storage_object_bucket.bucket, ovh_cloud_project_user.user, ovh_cloud_project_user.access]
+  # Terraform also evaluates the project precondition (the project list cannot be mocked here).
+  expect_failures = [var.users, ovh_cloud_storage_object_bucket.bucket]
 }
 
 run "reject_user_key_that_could_collide_with_service_account_path" {
@@ -498,7 +206,8 @@ run "reject_user_key_that_could_collide_with_service_account_path" {
     users   = { "example-logs/sa/ro" = { buckets = { example-logs = { access = "read" } } } }
   }
 
-  expect_failures = [var.users]
+  # Terraform also evaluates the project precondition (the project list cannot be mocked here).
+  expect_failures = [var.users, ovh_cloud_storage_object_bucket.bucket, ovh_cloud_project_user.access]
 }
 
 run "reject_duplicate_bucket_names" {

@@ -1,5 +1,5 @@
 variable "project_id" {
-  description = "Optional Public Cloud project ID or service_name, used as the service_name of every Public Cloud resource (OVHcloud uses the project ID as the service name); takes precedence over project_name."
+  description = "Optional Public Cloud project ID or service_name, resolved against the project list to its service_name; takes precedence over project_name."
   type        = string
   default     = null
 

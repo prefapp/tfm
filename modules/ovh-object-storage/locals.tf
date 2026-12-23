@@ -1,13 +1,17 @@
 locals {
+  # The project is matched by project_id or service_name (project_id takes precedence), or else by name or description.
+  # The provider's service_name, not project_id, is what every Public Cloud resource path uses.
   selected_projects = [
     for project in data.ovh_cloud_projects.projects.projects : project
-    if var.project_id == null && var.project_name != null && (
-      lower(project.project_name) == lower(var.project_name) || lower(project.description) == lower(var.project_name)
+    if var.project_id != null ? (
+      project.project_id == var.project_id || project.service_name == var.project_id
+      ) : (
+      var.project_name != null ? (
+        lower(project.project_name) == lower(var.project_name) || lower(project.description) == lower(var.project_name)
+      ) : false
     )
   ]
-  # project_id is used as the service_name directly (OVHcloud uses the project ID as the service name in every
-  # Public Cloud path); otherwise the project is looked up by name.
-  service_name = var.project_id != null ? var.project_id : try(one(local.selected_projects).service_name, null)
+  service_name = try(one(local.selected_projects).service_name, null)
   # Never null in resource arguments, so an unknown project fails on the precondition message and not on a missing argument.
   resource_service_name = coalesce(local.service_name, "unknown-project")
 
