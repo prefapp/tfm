@@ -16,9 +16,7 @@ module "aks" {
 
   default_agent_pool = local.default_agent_pool
 
-  api_server_access_profile = var.api_server_authorized_ip_ranges == null ? null : {
-    authorized_ip_ranges = var.api_server_authorized_ip_ranges
-  }
+  api_server_access_profile = local.api_server_access_profile
 
   node_resource_group = var.node_resource_group
 
@@ -54,6 +52,16 @@ module "aks" {
     workload_identity = {
       enabled = var.workload_identity_enabled
     }
+  }
+
+  # Cluster (control plane) identity. Default: system-assigned (previous behaviour).
+  # API Server VNet Integration with a custom VNet requires a user-assigned identity.
+  managed_identities = var.cluster_user_assigned_identity_id == null ? {
+    system_assigned            = true
+    user_assigned_resource_ids = []
+    } : {
+    system_assigned            = false
+    user_assigned_resource_ids = [var.cluster_user_assigned_identity_id]
   }
 
   name       = "${var.aks_prefix}-aks"

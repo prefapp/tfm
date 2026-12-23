@@ -67,6 +67,17 @@ locals {
   pool_secret_paths = {
     for key, pool in var.connection_pools : key => coalesce(pool.secret_path, "postgresql/${var.name}/pools/${pool.name}")
   }
+  prometheus_secret_path  = coalesce(var.prometheus.secret_path, "postgresql/${var.name}/monitoring/prometheus")
+  prometheus_secret_paths = var.prometheus.enabled ? [local.prometheus_secret_path] : []
+
+  # Sorted by URL so that a different API response order neither produces a diff
+  # nor publishes a new OKMS version nor changes the node behind `url`.
+  prometheus_targets_by_url = {
+    for target in try(data.ovh_cloud_project_database_prometheus.prometheus[0].targets, []) :
+    "https://${target.host}:${target.port}/metrics" => { host = target.host, port = target.port }
+  }
+  prometheus_urls    = sort(keys(local.prometheus_targets_by_url))
+  prometheus_targets = [for url in local.prometheus_urls : local.prometheus_targets_by_url[url]]
 
   supported_extensions = toset([
     "address_standardizer", "address_standardizer_data_us", "aiven_extras",

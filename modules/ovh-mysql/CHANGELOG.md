@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/prefapp/tfm/compare/ovh-mysql-v0.2.0...ovh-mysql-v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **ovh-mysql:** add optional Prometheus monitoring with OKMS credentials ([#1539](https://github.com/prefapp/tfm/issues/1539)) ([94740bb](https://github.com/prefapp/tfm/commit/94740bb82a9d34a2b0fd799c9c233b86efd9dba2))
+
 ## [0.2.0](https://github.com/prefapp/tfm/compare/ovh-mysql-v0.1.0...ovh-mysql-v0.2.0) (2026-12-09)
 
 

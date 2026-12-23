@@ -167,3 +167,11 @@ run "reject_duplicate_extensions" {
   }
   expect_failures = [var.required_extensions]
 }
+
+run "reject_empty_prometheus_secret_path" {
+  command = plan
+  variables {
+    prometheus = { enabled = true, secret_path = " " }
+  }
+  expect_failures = [var.prometheus]
+}

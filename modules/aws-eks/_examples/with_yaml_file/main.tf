@@ -37,6 +37,8 @@ module "eks_prefapp" {
 
   cluster_endpoint_public_access = local.values.cluster_endpoint_public_access
 
+  cluster_endpoint_public_access_cidrs = try(local.values.cluster_endpoint_public_access_cidrs, ["0.0.0.0/0"])
+
   cluster_security_group_id = local.values.cluster_security_group_id
 
   cluster_iam_role_arn = local.values.cluster_iam_role_arn

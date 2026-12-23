@@ -33,5 +33,11 @@ An OKMS JSON secret containing only the `avnadmin` username and its generated pa
 **pool connection secret**:
 An OKMS JSON secret containing the pool connection URI. The URI is sensitive and is never exposed as a module output.
 
+**Prometheus endpoint**:
+OVHcloud's optional per-node metrics endpoint for the managed cluster, scraped over HTTPS with basic authentication and subject to the cluster's IP restrictions.
+
+**Prometheus credential secret**:
+An OKMS JSON secret, present only while the Prometheus endpoint is enabled, containing the scrape `url`, all node `urls`, `username` and `password`. It is not covered by destroy guards, like `ovh-mysql`.
+
 **maintained offer catalogue**:
 A module-owned snapshot of stable PostgreSQL private-network offers, used during plan to validate version and region allowlists plus plan-specific flavor and disk limits; it does not establish that the selected dimensions are jointly available or currently offered to the caller's project.

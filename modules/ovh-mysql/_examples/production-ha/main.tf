@@ -22,6 +22,10 @@ module "ovh_mysql" {
     "mysql.sql_require_primary_key" = "true"
   }
 
+  prometheus = {
+    enabled = true
+  }
+
   deletion_protection = true
 }
 
@@ -41,4 +45,9 @@ output "mysql_endpoint" {
 output "admin_secret_path" {
   description = "OKMS path storing administrator credentials."
   value       = module.ovh_mysql.admin_secret_path
+}
+
+output "prometheus_secret_path" {
+  description = "OKMS path storing the Prometheus scrape URL, username and password."
+  value       = module.ovh_mysql.prometheus_secret_path
 }

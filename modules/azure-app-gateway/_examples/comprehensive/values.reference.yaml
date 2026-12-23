@@ -155,6 +155,11 @@ values:
     frontend_ip_configuration:
       name: "appGwPublicFrontendIpIPv4"
       private_ip_address_allocation: "Dynamic"
+    # Optional: private frontend in the gateway subnet (static IP).
+    # Listeners use it by setting `frontend_ip_configuration_name: "appGwPrivateFrontendIpIPv4"`.
+    private_frontend_ip_configuration:
+      name: "appGwPrivateFrontendIpIPv4"
+      private_ip_address: "10.0.1.250"
     ssl_certificates:
       - name: "example-cert-1"
         key_vault_secret_id: "https://example-kv.vault.azure.net/secrets/example-cert-1"
