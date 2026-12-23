@@ -22,18 +22,19 @@ locals {
   user_policies = {
     for ukey, user in var.users : ukey => {
       Statement = flatten([
-        for bkey, grant in user.buckets : [
+        for i, bkey in sort(keys(user.buckets)) : [
           {
-            Sid      = "Bucket${replace(bkey, "/[^A-Za-z0-9]/", "")}"
+            # Sid is an index, not the bucket key: keys such as "logs-prod" and "logsprod" would collide.
+            Sid      = "Bucket${i}"
             Effect   = "Allow"
             Action   = local.bucket_actions
             Resource = ["arn:aws:s3:::${local.bucket_names[bkey]}"]
           },
           {
-            Sid      = "Objects${replace(bkey, "/[^A-Za-z0-9]/", "")}"
+            Sid      = "Objects${i}"
             Effect   = "Allow"
-            Action   = local.user_actions[grant.access]
-            Resource = ["arn:aws:s3:::${local.bucket_names[bkey]}/${grant.prefix == null ? "*" : "${trimsuffix(grant.prefix, "/")}/*"}"]
+            Action   = local.user_actions[user.buckets[bkey].access]
+            Resource = ["arn:aws:s3:::${local.bucket_names[bkey]}/${user.buckets[bkey].prefix == null ? "*" : "${trimsuffix(user.buckets[bkey].prefix, "/")}/*"}"]
           }
         ]
       ])
@@ -42,7 +43,7 @@ locals {
 
   access_modes = { ro = "read", rw = "readwritedelete" }
 
-  # One OpenStack user per bucket and mode (-ro / -rw) for each bucket with service_accounts_create.
+  # One OpenStack user per bucket and mode (description <bucket>-ro / <bucket>-rw; OVHcloud generates the username) for each bucket with service_accounts_create.
   # Each user has its own OKMS secret, so ro and rw can get different OKMS permissions.
   access_accounts = merge([
     for bkey, b in var.buckets : {

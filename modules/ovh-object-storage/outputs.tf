@@ -23,3 +23,8 @@ output "access_secret_paths" {
   description = "OKMS path of the credentials of each service account (<bucket>/sa/ro|rw), keyed by <bucket>/sa/<mode>. Credentials are never exposed as outputs."
   value       = { for key, secret in ovh_okms_secret.access : key => secret.path }
 }
+
+output "access_users" {
+  description = "Service accounts by <bucket>/sa/<mode>: Public Cloud user id and the username OVHcloud generated (the description is <bucket>-ro or <bucket>-rw). Passwords are never exposed."
+  value       = { for key, user in ovh_cloud_project_user.access : key => { id = user.id, username = user.username, description = user.description } }
+}

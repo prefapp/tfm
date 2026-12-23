@@ -356,3 +356,60 @@ run "reject_invalid_extra_user_mode" {
 
   expect_failures = [var.buckets]
 }
+
+run "unique_statement_ids_for_similar_bucket_keys" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = {
+      "logs-prod" = { region = "GRA" }
+      "logsprod"  = { region = "GRA" }
+    }
+    users = {
+      app = {
+        buckets = {
+          "logs-prod" = { access = "read" }
+          "logsprod"  = { access = "readwrite" }
+        }
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(ovh_cloud_project_user_s3_policy.policy["app"].policy).Statement) == 4 &&
+      length(distinct(jsondecode(ovh_cloud_project_user_s3_policy.policy["app"].policy).Statement[*].Sid)) == 4
+    )
+    error_message = "Bucket keys that differ only in punctuation must still get unique statement ids."
+  }
+}
+
+run "access_users_output_lists_generated_usernames" {
+  command = apply
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { "example-data" = { region = "GRA", service_accounts_create = true } }
+    users   = {}
+  }
+
+  assert {
+    condition     = jsonencode(sort(keys(output.access_users))) == "[\"example-data/sa/ro\",\"example-data/sa/rw\"]"
+    error_message = "access_users must list one entry per service account."
+  }
+
+  assert {
+    condition     = output.access_users["example-data/sa/ro"].description == "example-data-ro"
+    error_message = "access_users must carry the description."
+  }
+
+  assert {
+    condition     = can(output.access_users["example-data/sa/ro"].username) && !can(output.access_users["example-data/sa/ro"].password)
+    error_message = "access_users exposes the username but never the password."
+  }
+}

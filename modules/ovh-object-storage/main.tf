@@ -121,13 +121,14 @@ resource "ovh_okms_secret" "credential" {
   }
 }
 
-# Service account users (<bucket>-ro/-rw), one pair per bucket with service_accounts_create.
+# Service account users, one pair per bucket with service_accounts_create.
 resource "ovh_cloud_project_user" "access" {
   for_each = local.access_accounts
 
   service_name = local.service_name
-  description  = each.value.description
-  role_names   = ["objectstore_operator"]
+  # Only a label: OVHcloud generates the username (user-xxxx), see the access_users output.
+  description = each.value.description
+  role_names  = ["objectstore_operator"]
 
   lifecycle {
     precondition {
