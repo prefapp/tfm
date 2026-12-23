@@ -44,9 +44,16 @@ resource "ovh_cloud_storage_object_bucket" "bucket" {
   }
 }
 
-# Depends on the bucket, so it is destroyed first and stops the apply before the bucket is touched.
+# Depends on the bucket and on everything attached to it, so it is destroyed first and stops the apply before the
+# bucket, its lifecycle rules or its credentials are touched.
 resource "terraform_data" "bucket_deletion_guard" {
   for_each = ovh_cloud_storage_object_bucket.bucket
+
+  depends_on = [
+    ovh_cloud_storage_object_bucket_lifecycle.lifecycle,
+    ovh_cloud_project_user_s3_policy.extra,
+    ovh_okms_secret.access,
+  ]
 
   # The arguments that make the provider replace the bucket.
   triggers_replace = "${each.value.service_name}/${each.value.region}/${each.value.name}"
