@@ -12,7 +12,9 @@ resource "ovh_cloud_project_kube" "production" {
   dynamic "private_network_configuration" {
     for_each = var.use_user_gateway ? [true] : []
     content {
-      use_user_gateway = true
+      use_user_gateway                   = true
+      private_network_routing_as_default = true
+      default_vrack_gateway              = ""
     }
   }
 
@@ -58,7 +60,7 @@ resource "ovh_cloud_project_kube" "production" {
     }
 
     precondition {
-      condition     = !var.attach_floating_ips || !var.disable_public_networking
+      condition     = !coalesce(var.attach_floating_ips, false) || !var.disable_public_networking
       error_message = "attach_floating_ips cannot be enabled when disable_public_networking = true; OVHcloud does not support Floating IPs on nodes of private-only clusters."
     }
   }
@@ -96,9 +98,9 @@ resource "ovh_cloud_project_kube_nodepool" "production" {
   }
 
   dynamic "attach_floating_ips" {
-    for_each = var.attach_floating_ips ? [true] : []
+    for_each = var.attach_floating_ips != null && !var.disable_public_networking ? [var.attach_floating_ips] : []
     content {
-      enabled = true
+      enabled = attach_floating_ips.value
     }
   }
 

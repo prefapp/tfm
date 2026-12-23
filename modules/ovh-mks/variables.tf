@@ -63,9 +63,9 @@ variable "use_user_gateway" {
 }
 
 variable "attach_floating_ips" {
-  description = "Attach OVHcloud Floating IPs to nodes in each node pool. Unsupported when disable_public_networking = true."
+  description = "Attach OVHcloud Floating IPs to nodes in each node pool. When null, the setting is left unmanaged; true enables it and false explicitly disables it. Unsupported when disable_public_networking = true. Changing it recreates the nodes of every pool."
   type        = bool
-  default     = false
+  default     = null
 }
 
 variable "node_flavor" {
