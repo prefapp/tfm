@@ -27,11 +27,7 @@ Import the OVH-managed administrator user with `<service_name>/mysql/<cluster_id
 terraform import 'module.ovh_mysql.ovh_cloud_project_database_user.admin' '<service_name>/mysql/<cluster_id>/<user_id>'
 ```
 
-Import an already enabled Prometheus endpoint with `<service_name>/mysql/<cluster_id>`; the next apply replaces it (disables and re-enables the endpoint) to obtain a fresh password, because the provider only learns the password from a reset:
-
-```sh
-terraform import 'module.ovh_mysql.ovh_cloud_project_database_prometheus.prometheus[0]' '<service_name>/mysql/<cluster_id>'
-```
+Do not import the Prometheus endpoint. To adopt an endpoint that is already enabled outside Terraform, set `prometheus.enabled = true`: creating the resource enables the endpoint and resets its password even if it was already enabled, so the module publishes a working password.
 
 The OVH provider does not document import for `ovh_okms_secret`; create the managed secret through this module or manage/import it outside this module before adoption.
 

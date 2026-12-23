@@ -80,7 +80,7 @@ module "ovh_mysql" {
 }
 ```
 
-Monitoring is disabled by default. When enabled, the module turns on OVHcloud's Prometheus endpoint and writes a JSON secret to OKMS at `prometheus.secret_path` (default `mysql/<name>/monitoring/prometheus`) with `url` (first node, `https://<host>:<port>/metrics`), `urls` (every node, comma-separated), `username` and `password`. Scrape every URL with HTTPS and basic authentication; the endpoint follows the service's IP restrictions and private-network attachment, so the scraper must reach the database network. The `prometheus_targets` and `prometheus_secret_path` outputs expose the targets and the secret path; the password is only stored in OKMS and Terraform state.
+Monitoring is disabled by default. When enabled, the module turns on OVHcloud's Prometheus endpoint and writes a JSON secret to OKMS at `prometheus.secret_path` (default `mysql/<name>/monitoring/prometheus`) with `url` (first node URL, `https://<host>:<port>/metrics`), `urls` (every node URL, comma-separated), `username` and `password`. `urls` and the `prometheus_targets` output are sorted by URL, and `url` is the first of them, so a different API response order changes nothing. Scrape every URL with HTTPS and basic authentication; the endpoint follows the service's IP restrictions and private-network attachment, so the scraper must reach the database network. The `prometheus_targets` and `prometheus_secret_path` outputs expose the targets and the secret path; the password is only stored in OKMS and Terraform state.
 
 The module manages only the OVH-provided `avnadmin` account; it does not create application users. `avnadmin` has administrator-equivalent privileges and must not be used by applications; create SQL-managed accounts with least privilege through a separate workflow. The `okms_id` input is required and `admin_secret_path` optionally overrides the default path `mysql/<name>/avnadmin`. The default `admin_password_reset = "initial"` resets the OVH-managed password when the account is first managed. Change that value to request later rotations and publish a new OKMS version. MySQL connections accept TLS and the module exposes the project's CA; configure clients to require TLS and verify the server identity. Both Terraform state and plan files can contain the password, so protect them with encryption and access controls.
 
@@ -170,7 +170,7 @@ No modules.
 | <a name="output_private_network_id"></a> [private\_network\_id](#output\_private\_network\_id) | Regional OpenStack ID of the attached private network, or null when private networking is disabled. |
 | <a name="output_prometheus_enabled"></a> [prometheus\_enabled](#output\_prometheus\_enabled) | Whether the OVHcloud Prometheus endpoint is enabled for the MySQL service. |
 | <a name="output_prometheus_secret_path"></a> [prometheus\_secret\_path](#output\_prometheus\_secret\_path) | OKMS path storing the JSON Prometheus scrape credentials, or null when monitoring is disabled. |
-| <a name="output_prometheus_targets"></a> [prometheus\_targets](#output\_prometheus\_targets) | Prometheus scrape targets (host and port, one per node), or an empty list when monitoring is disabled. Credentials are only stored in OKMS. |
+| <a name="output_prometheus_targets"></a> [prometheus\_targets](#output\_prometheus\_targets) | Prometheus scrape targets (host and port, one per node, sorted by URL), or an empty list when monitoring is disabled. Credentials are only stored in OKMS. |
 | <a name="output_service_name"></a> [service\_name](#output\_service\_name) | OVHcloud Public Cloud service name resolved for the selected project. |
 | <a name="output_subnet_id"></a> [subnet\_id](#output\_subnet\_id) | ID of the attached private subnet, or null when private networking is disabled. |
 
@@ -203,11 +203,7 @@ Import the OVH-managed administrator user with `<service_name>/mysql/<cluster_id
 terraform import 'module.ovh_mysql.ovh_cloud_project_database_user.admin' '<service_name>/mysql/<cluster_id>/<user_id>'
 ```
 
-Import an already enabled Prometheus endpoint with `<service_name>/mysql/<cluster_id>`; the next apply replaces it (disables and re-enables the endpoint) to obtain a fresh password, because the provider only learns the password from a reset:
-
-```sh
-terraform import 'module.ovh_mysql.ovh_cloud_project_database_prometheus.prometheus[0]' '<service_name>/mysql/<cluster_id>'
-```
+Do not import the Prometheus endpoint. To adopt an endpoint that is already enabled outside Terraform, set `prometheus.enabled = true`: creating the resource enables the endpoint and resets its password even if it was already enabled, so the module publishes a working password.
 
 The OVH provider does not document import for `ovh_okms_secret`; create the managed secret through this module or manage/import it outside this module before adoption.
 

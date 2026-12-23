@@ -62,13 +62,14 @@ locals {
     if endpoint.component == "mysql"
   ]
 
-  prometheus_targets = [
-    for target in try(data.ovh_cloud_project_database_prometheus.prometheus[0].targets, []) : {
-      host = target.host
-      port = target.port
-    }
-  ]
-  prometheus_urls = [for target in local.prometheus_targets : "https://${target.host}:${target.port}/metrics"]
+  # Sorted by URL so that a different API response order neither produces a diff
+  # nor publishes a new OKMS version nor changes the node behind `url`.
+  prometheus_targets_by_url = {
+    for target in try(data.ovh_cloud_project_database_prometheus.prometheus[0].targets, []) :
+    "https://${target.host}:${target.port}/metrics" => { host = target.host, port = target.port }
+  }
+  prometheus_urls    = sort(keys(local.prometheus_targets_by_url))
+  prometheus_targets = [for url in local.prometheus_urls : local.prometheus_targets_by_url[url]]
 }
 
 data "ovh_cloud_projects" "projects" {}

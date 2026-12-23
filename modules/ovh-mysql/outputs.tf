@@ -34,7 +34,7 @@ output "prometheus_enabled" {
 }
 
 output "prometheus_targets" {
-  description = "Prometheus scrape targets (host and port, one per node), or an empty list when monitoring is disabled. Credentials are only stored in OKMS."
+  description = "Prometheus scrape targets (host and port, one per node, sorted by URL), or an empty list when monitoring is disabled. Credentials are only stored in OKMS."
   value       = local.prometheus_targets
 }
 

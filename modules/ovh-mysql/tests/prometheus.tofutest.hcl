@@ -152,6 +152,35 @@ run "prometheus_enabled_publishes_credentials" {
   }
 }
 
+run "prometheus_targets_sorted_by_url" {
+  # The API may return nodes in any order; the module must publish them sorted.
+  command = apply
+  variables {
+    deletion_protection = false
+    prometheus          = { enabled = true }
+  }
+
+  override_data {
+    target = data.ovh_cloud_project_database_prometheus.prometheus
+    values = {
+      username = "prometheus"
+      targets = [
+        { host = "node-2.example.com", port = 9273 },
+        { host = "node-1.example.com", port = 9273 },
+      ]
+    }
+  }
+
+  assert {
+    condition = (
+      output.prometheus_targets == [{ host = "node-1.example.com", port = 9273 }, { host = "node-2.example.com", port = 9273 }] &&
+      jsondecode(ovh_okms_secret.prometheus[0].version.data).url == "https://node-1.example.com:9273/metrics" &&
+      jsondecode(ovh_okms_secret.prometheus[0].version.data).urls == "https://node-1.example.com:9273/metrics,https://node-2.example.com:9273/metrics"
+    )
+    error_message = "Prometheus targets, url and urls should be sorted by URL regardless of the API order."
+  }
+}
+
 run "prometheus_custom_path_and_rotation" {
   command = plan
   variables {
