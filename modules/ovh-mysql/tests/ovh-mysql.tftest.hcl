@@ -287,3 +287,25 @@ run "reject_empty_network_region" {
 
   expect_failures = [var.network_region, data.ovh_cloud_project_database_capabilities.capabilities]
 }
+
+run "reject_empty_prometheus_secret_path" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    project_id          = "project-id"
+    okms_id             = "kms-id"
+    name                = "test-mysql"
+    region              = "GRA"
+    engine_version      = "8.4"
+    plan                = "discovery"
+    flavor              = "b3-4"
+    use_private_network = false
+    ip_restrictions     = [{ ip = "192.0.2.1/32", description = "Test client" }]
+    prometheus          = { enabled = true, secret_path = " " }
+  }
+
+  expect_failures = [var.prometheus, data.ovh_cloud_project_database_capabilities.capabilities]
+}

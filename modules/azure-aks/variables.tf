@@ -280,6 +280,44 @@ variable "api_server_authorized_ip_ranges" {
   default     = null
 }
 
+# Cluster identity
+variable "cluster_user_assigned_identity_id" {
+  description = <<-EOT
+    Resource ID of a user-assigned managed identity for the cluster (control plane). When null (default)
+    the cluster keeps a system-assigned identity. Required for API Server VNet Integration with a custom VNet.
+    The identity needs Network Contributor on the node subnet (and on the API server subnet when used).
+    Switching an existing cluster from system-assigned to user-assigned is supported in place; the kubelet
+    identity is not changed.
+  EOT
+  type        = string
+  default     = null
+}
+
+# API Server VNet Integration / private cluster
+# https://learn.microsoft.com/azure/aks/api-server-vnet-integration
+variable "api_server_vnet_integration" {
+  description = <<-EOT
+    API Server VNet Integration and private cluster settings. When null (default) nothing changes.
+    - subnet_id: delegated subnet (Microsoft.ContainerService/managedClusters, min /28) for the API server ILB. Required to enable the integration.
+    - private_cluster_enabled: disable public access to the API server. Enable it only after the integration is active and the cluster has been stopped/started.
+    - private_cluster_public_fqdn_enabled: keep the public FQDN (resolving to the private IP). Required when private_dns_zone = "none".
+    - private_dns_zone: "system" or "none". With "none" the public FQDN returns the private IP and no Private DNS zone is created.
+    Enabling the integration on an existing cluster is one-way and requires a manual cluster stop/start afterwards.
+  EOT
+  type = object({
+    subnet_id                           = string
+    private_cluster_enabled             = optional(bool, false)
+    private_cluster_public_fqdn_enabled = optional(bool)
+    private_dns_zone                    = optional(string)
+  })
+  default = null
+
+  validation {
+    condition     = var.api_server_vnet_integration == null ? true : (var.api_server_vnet_integration.private_dns_zone == null || contains(["system", "none"], lower(coalesce(var.api_server_vnet_integration.private_dns_zone, "system"))))
+    error_message = "api_server_vnet_integration.private_dns_zone must be \"system\" or \"none\"."
+  }
+}
+
 # Role assignment for public IP
 variable "create_role_assignment_public_ip" {
   description = "Boolean value to create a role assignment for the public IP"

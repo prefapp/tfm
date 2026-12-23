@@ -47,6 +47,21 @@ argocd_admin_role_tags = {
 }
 ```
 
+### Public endpoint allowlist
+
+`cluster_endpoint_public_access_cidrs` restricts which IPv4 CIDR blocks can reach the **public** API endpoint. The default (`["0.0.0.0/0"]`) keeps the previous behaviour.
+
+- It only affects the public endpoint; the private endpoint is not filtered by it.
+- Keep `cluster_endpoint_private_access = true` when restricting, so nodes and in-VPC clients use the private endpoint. Restricting with the private endpoint disabled produces a warning.
+- The list is replaced as a whole on every apply, so manual changes (for example with `aws eks update-cluster-config`) are reverted.
+- Changing the list is an in-place update of the cluster (`EndpointAccessUpdate`), not a replacement. In tests on a small cluster it took between 45 seconds and 1 minute 16 seconds, with the cluster in `UPDATING` for roughly the first minute. Clients on the public endpoint can lose access while the new list is applied, and that happens before `describe-cluster` shows the new list. Clients on the private endpoint were not interrupted in those tests. Durations are indicative and may vary.
+
+```hcl
+cluster_endpoint_private_access      = true
+cluster_endpoint_public_access       = true
+cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"] # NAT gateway of the management VPC
+```
+
 ### Karpenter IAM
 
 When `enable_karpenter = true`, the module uses the `terraform-aws-modules/eks/aws//modules/karpenter` submodule to create two IAM roles:
@@ -136,6 +151,7 @@ The module is organized with the following directory and file structure:
 .
 ├── addons_locals.tf
 ├── checks_addons.tf
+├── checks_endpoint.tf
 ├── data.tf
 ├── _examples
 │   ├── with_import
@@ -151,12 +167,14 @@ The module is organized with the following directory and file structure:
 ├── outputs.tf
 ├── providers.tf
 ├── README.md
+├── tests
 ├── variables.tf
 └── versions.tf
 ```
 
 - **`addons_locals.tf`**: Configuration file for local variables related to addons.
 - **`checks_addons.tf`**: Configuration file for checking and validating addons.
+- **`checks_endpoint.tf`**: Check that warns when the public endpoint is restricted while the private endpoint is disabled.
 - **`data.tf`**: Data source definitions for retrieving existing information from the infrastructure.
 - **`eks_prefix_delegation.tf`**: Configuration file for prefix delegation in EKS.
 - **`_examples`**: Directory containing examples of module usage.
@@ -172,6 +190,7 @@ The module is organized with the following directory and file structure:
 - **`main.tf`**: Main Terraform configuration file where the primary resources and modules are defined.
 - **`outputs.tf`**: Configuration file for defining Terraform outputs.
 - **`providers.tf`**: Configuration file specifying Terraform providers and associated configurations.
+- **`tests/`**: Offline tests (`terraform test` or `tofu test`, with mocked providers) for the public endpoint allowlist. Run them from the module directory after `terraform init -backend=false`.
 - **`variables.tf`**: Configuration file containing variable definitions used in `main.tf` and modules.
 - **`versions.tf`**: Configuration file specifying required Terraform and provider versions.
 - **`README.md`**: Project documentation containing information on module usage, prerequisites, and a directory structure overview.

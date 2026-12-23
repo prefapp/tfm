@@ -32,6 +32,9 @@ A group name carried by an EKS access entry and matched by Kubernetes RBAC subje
 **Firestartr integration role**:
 A customer-account IAM role used by a Backstage or ArgoCD integration. The module discovers the role by a configurable name and requires all configured tags to match; Firestartr role names and tags are the defaults for the planned Firestartr integration.
 
+**public endpoint allowlist**:
+The list of CIDR blocks allowed on the cluster's public API endpoint (`cluster_endpoint_public_access_cidrs`). Distinct from the cluster security group rules, which apply to the private endpoint.
+
 **cluster addon**:
 An AWS-managed add-on declared in `cluster_addons` (CoreDNS, kube-proxy, VPC CNI, EBS CSI…). Managed by the cluster, not installed as a Helm release.
 

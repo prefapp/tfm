@@ -9,9 +9,10 @@ locals {
       ) : false
     )
   ]
-  service_name      = try(one(local.selected_projects).service_name, null)
-  admin_secret_path = var.admin_secret_path != null ? var.admin_secret_path : "mysql/${var.name}/avnadmin"
-  network_region    = var.network_region != null ? var.network_region : var.region
+  service_name           = try(one(local.selected_projects).service_name, null)
+  admin_secret_path      = var.admin_secret_path != null ? var.admin_secret_path : "mysql/${var.name}/avnadmin"
+  prometheus_secret_path = var.prometheus.secret_path != null ? var.prometheus.secret_path : "mysql/${var.name}/monitoring/prometheus"
+  network_region         = var.network_region != null ? var.network_region : var.region
 
   selected_networks = try([
     for network in data.ovh_cloud_project_network_privates.networks[0].networks : network
@@ -60,6 +61,15 @@ locals {
     for endpoint in ovh_cloud_project_database.mysql.endpoints : endpoint
     if endpoint.component == "mysql"
   ]
+
+  # Sorted by URL so that a different API response order neither produces a diff
+  # nor publishes a new OKMS version nor changes the node behind `url`.
+  prometheus_targets_by_url = {
+    for target in try(data.ovh_cloud_project_database_prometheus.prometheus[0].targets, []) :
+    "https://${target.host}:${target.port}/metrics" => { host = target.host, port = target.port }
+  }
+  prometheus_urls    = sort(keys(local.prometheus_targets_by_url))
+  prometheus_targets = [for url in local.prometheus_urls : local.prometheus_targets_by_url[url]]
 }
 
 data "ovh_cloud_projects" "projects" {}

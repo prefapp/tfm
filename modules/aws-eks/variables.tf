@@ -171,6 +171,20 @@ variable "cluster_endpoint_public_access" {
   default     = false
 }
 
+variable "cluster_endpoint_public_access_cidrs" {
+  description = "List of IPv4 CIDR blocks allowed to reach the public API server endpoint. Only used when cluster_endpoint_public_access is true. The module creates IPv4 clusters, and EKS rejects IPv6 blocks on them."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+
+  validation {
+    condition = length(var.cluster_endpoint_public_access_cidrs) > 0 && alltrue([
+      for c in var.cluster_endpoint_public_access_cidrs :
+      can(cidrnetmask(c))
+    ])
+    error_message = "cluster_endpoint_public_access_cidrs must be a non-empty list of IPv4 CIDR blocks (for example \"203.0.113.10/32\")."
+  }
+}
+
 variable "cluster_endpoint_private_access" {
   description = "Indicates whether or not the Amazon EKS private API server endpoint is enabled. Default is true."
   type        = bool
