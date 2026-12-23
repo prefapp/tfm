@@ -20,6 +20,23 @@ resource "terraform_data" "credential_generation" {
   triggers_replace = each.value.credential_generation
 }
 
+resource "time_rotating" "certificate" {
+  for_each = {
+    for name, identity in local.certificate_identities : name => identity
+    if identity.certificate_rotation_days != null
+  }
+
+  rotation_days = each.value.certificate_rotation_days
+}
+
+# Certificate-only trigger: time-based rotation must not replace token Secrets,
+# which cannot be revoked gradually.
+resource "terraform_data" "certificate_rotation" {
+  for_each = local.certificate_identities
+
+  triggers_replace = try(time_rotating.certificate[each.key].rotation_rfc3339, null)
+}
+
 resource "kubernetes_service_account_v1" "identity" {
   for_each = local.token_identities
 
@@ -67,7 +84,10 @@ resource "tls_private_key" "client" {
   rsa_bits  = 3072
 
   lifecycle {
-    replace_triggered_by = [terraform_data.credential_generation[each.key]]
+    replace_triggered_by = [
+      terraform_data.credential_generation[each.key],
+      terraform_data.certificate_rotation[each.key],
+    ]
   }
 }
 
@@ -106,7 +126,10 @@ resource "kubernetes_certificate_signing_request_v1" "client" {
   }
 
   lifecycle {
-    replace_triggered_by = [terraform_data.credential_generation[each.key]]
+    replace_triggered_by = [
+      terraform_data.credential_generation[each.key],
+      terraform_data.certificate_rotation[each.key],
+    ]
   }
 }
 

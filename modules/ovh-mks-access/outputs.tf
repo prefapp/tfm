@@ -9,6 +9,7 @@ output "access_matrix" {
       service_account_namespace = contains(identity.auth_methods, "token") ? identity.service_account_namespace : null
       secret_paths              = identity.secret_paths
       credential_generation     = terraform_data.credential_generation[name].triggers_replace
+      certificate_rotation_at   = try(time_rotating.certificate[name].rotation_rfc3339, null)
       local_kubeconfig_paths = var.export_local_kubeconfigs ? {
         for method in identity.auth_methods : method => local_sensitive_file.kubeconfig["${name}/${method}"].filename
       } : {}

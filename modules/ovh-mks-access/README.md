@@ -15,6 +15,7 @@ Credentials can be published as complete kubeconfigs to OVHcloud Secret Manager 
 - **OVHcloud Secret Manager**: Publish one complete kubeconfig per identity and method to a distinct configured secret path.
 - **Optional local export**: Write kubeconfig files with `0600` permissions for testing or manual distribution.
 - **Credential lifecycle**: Request certificates for 90 days by default (maximum one year) and rotate enabled credentials explicitly with `credential_generation`.
+- **Time-based certificate rotation**: Set `certificate_rotation_days` so an identity's certificate is renewed by the first `terraform apply` run after that many days have passed since it was issued. This is not a background process: if Terraform does not apply, nothing is renewed and the certificate expires. Tokens are never rotated by time.
 
 ## Basic Usage
 
@@ -36,6 +37,25 @@ identities = {
   }
 }
 ```
+
+### Certificate identity with automatic rotation
+
+```hcl
+identities = {
+  developers-readwrite = {
+    role                      = "readwrite"
+    scope                     = "cluster"
+    auth_methods              = ["certificate"]
+    expiration_seconds        = 7776000 # 90 days
+    certificate_rotation_days = 60
+    secret_paths = {
+      certificate = "mks/production/developers-readwrite/certificate"
+    }
+  }
+}
+```
+
+`certificate_rotation_days` must be a positive integer shorter than `expiration_seconds`, so the previous certificate stays valid while consumers pick up the new one. **Rotation only happens when `terraform apply` runs after the period has elapsed.** Nothing renews the certificate by itself: if no apply runs before `expiration_seconds`, the certificate expires and the identity loses access. Run apply regularly (for example with a scheduled reconciliation that applies, not one that only plans).
 
 ### Token identity
 
@@ -86,22 +106,24 @@ To rotate credentials for one identity, increment its `credential_generation` an
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >=1.5.0 |
 | <a name="requirement_kubernetes"></a> [kubernetes](#requirement\_kubernetes) | ~> 2.35 |
 | <a name="requirement_local"></a> [local](#requirement\_local) | ~> 2.5 |
 | <a name="requirement_ovh"></a> [ovh](#requirement\_ovh) | >= 2.20.0, < 3.0.0 |
+| <a name="requirement_time"></a> [time](#requirement\_time) | ~> 0.12 |
 | <a name="requirement_tls"></a> [tls](#requirement\_tls) | ~> 4.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_kubernetes"></a> [kubernetes](#provider\_kubernetes) | 2.38.0 |
-| <a name="provider_local"></a> [local](#provider\_local) | 2.9.1 |
-| <a name="provider_ovh"></a> [ovh](#provider\_ovh) | 2.21.0 |
+| ---- | ------- |
+| <a name="provider_kubernetes"></a> [kubernetes](#provider\_kubernetes) | ~> 2.35 |
+| <a name="provider_local"></a> [local](#provider\_local) | ~> 2.5 |
+| <a name="provider_ovh"></a> [ovh](#provider\_ovh) | >= 2.20.0, < 3.0.0 |
 | <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
-| <a name="provider_tls"></a> [tls](#provider\_tls) | 4.4.1 |
+| <a name="provider_time"></a> [time](#provider\_time) | ~> 0.12 |
+| <a name="provider_tls"></a> [tls](#provider\_tls) | ~> 4.0 |
 
 ## Modules
 
@@ -110,7 +132,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [kubernetes_certificate_signing_request_v1.client](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/certificate_signing_request_v1) | resource |
 | [kubernetes_cluster_role_binding_v1.cluster](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/cluster_role_binding_v1) | resource |
 | [kubernetes_role_binding_v1.namespace](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/role_binding_v1) | resource |
@@ -118,8 +140,10 @@ No modules.
 | [kubernetes_service_account_v1.identity](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account_v1) | resource |
 | [local_sensitive_file.kubeconfig](https://registry.terraform.io/providers/hashicorp/local/latest/docs/resources/sensitive_file) | resource |
 | [ovh_okms_secret.credential](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/okms_secret) | resource |
+| [terraform_data.certificate_rotation](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [terraform_data.configuration](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [terraform_data.credential_generation](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
+| [time_rotating.certificate](https://registry.terraform.io/providers/hashicorp/time/latest/docs/resources/rotating) | resource |
 | [tls_cert_request.client](https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/cert_request) | resource |
 | [tls_private_key.client](https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key) | resource |
 | [kubernetes_secret_v1.token](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/data-sources/secret_v1) | data source |
@@ -129,10 +153,10 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_cluster_name"></a> [cluster\_name](#input\_cluster\_name) | Cluster name used in certificate requests and kubeconfigs. | `string` | n/a | yes |
 | <a name="input_export_local_kubeconfigs"></a> [export\_local\_kubeconfigs](#input\_export\_local\_kubeconfigs) | Write enabled kubeconfigs locally with 0600 permissions, in addition to publishing them to OKMS when applicable. | `bool` | `false` | no |
-| <a name="input_identities"></a> [identities](#input\_identities) | Access identity map. Keys are the certificate CN and ServiceAccount name.<br/>auth\_methods accepts certificate, token, or both. Each enabled method must have<br/>a secret\_paths.<method> entry when publish\_to\_okms is enabled.<br/>role accepts readonly (ClusterRole view), readwrite (ClusterRole edit), or cluster-admin (ClusterRole cluster-admin).<br/>scope accepts cluster (all namespaces) or namespaces (an explicit list). | <pre>map(object({<br/>    role                      = string<br/>    scope                     = string<br/>    auth_methods              = optional(set(string), ["certificate"])<br/>    namespaces                = optional(set(string), [])<br/>    service_account_namespace = optional(string, "kube-system")<br/>    secret_paths              = optional(map(string), {})<br/>    expiration_seconds        = optional(number, 7776000)<br/>    credential_generation     = optional(number, 0)<br/>  }))</pre> | `{}` | no |
+| <a name="input_identities"></a> [identities](#input\_identities) | Access identity map. Keys are the certificate CN and ServiceAccount name.<br/>auth\_methods accepts certificate, token, or both. Each enabled method must have<br/>a secret\_paths.<method> entry when publish\_to\_okms is enabled.<br/>role accepts readonly (ClusterRole view), readwrite (ClusterRole edit), or cluster-admin (ClusterRole cluster-admin).<br/>scope accepts cluster (all namespaces) or namespaces (an explicit list).<br/>certificate\_rotation\_days (optional, certificate method only) is NOT an automatic renewal: nothing happens on<br/>its own. The certificate is only renewed when Terraform applies after that many days have passed since it<br/>was issued; without an apply the certificate simply expires. It must be shorter than expiration\_seconds so the previous certificate overlaps the<br/>new one. Token credentials are never rotated by time; use credential\_generation to rotate them. | <pre>map(object({<br/>    role                      = string<br/>    scope                     = string<br/>    auth_methods              = optional(set(string), ["certificate"])<br/>    namespaces                = optional(set(string), [])<br/>    service_account_namespace = optional(string, "kube-system")<br/>    secret_paths              = optional(map(string), {})<br/>    expiration_seconds        = optional(number, 7776000)<br/>    credential_generation     = optional(number, 0)<br/>    certificate_rotation_days = optional(number, null)<br/>  }))</pre> | `{}` | no |
 | <a name="input_kube_id"></a> [kube\_id](#input\_kube\_id) | OVHcloud Managed Kubernetes Service cluster ID. | `string` | n/a | yes |
 | <a name="input_okms_id"></a> [okms\_id](#input\_okms\_id) | OVHcloud Secret Manager (OKMS) service ID where kubeconfigs will be published. | `string` | n/a | yes |
 | <a name="input_project_description"></a> [project\_description](#input\_project\_description) | Description of the OVHcloud Public Cloud project containing the MKS cluster, for example prefapp. | `string` | n/a | yes |
@@ -141,7 +165,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_access_matrix"></a> [access\_matrix](#output\_access\_matrix) | Configured identities, authentication methods, roles, scopes, and destinations. |
 | <a name="output_okms_secret_paths"></a> [okms\_secret\_paths](#output\_okms\_secret\_paths) | OVH Secret Manager paths configured for each published credential. |
 | <a name="output_service_name"></a> [service\_name](#output\_service\_name) | OVHcloud service\_name of the project matched by project\_description. |
@@ -150,6 +174,7 @@ No modules.
 
 - ServiceAccount tokens do not expire automatically. They remain valid until the associated ServiceAccount/Secret is deleted or replaced. Increment `credential_generation` to rotate the corresponding credential material; this replaces the token Secret but not its ServiceAccount, so the prior token is invalidated when the old Secret is removed.
 - Client certificates default to 90 days and cannot request more than one year. Kubernetes may issue a shorter lifetime. Rotation is explicit: increment `credential_generation` and apply before the actual certificate expiry. Rotation issues a new certificate with the same CN; the previous certificate remains authorized until it expires, so rotation is not immediate revocation.
+- Time-based certificate rotation is opt-in per identity with `certificate_rotation_days`. It is evaluated only when Terraform applies; it does not renew anything on its own, and without an apply the certificate expires at `expiration_seconds` (requires the `certificate` method and a value shorter than `expiration_seconds`). The first `apply` run after the period has elapsed replaces the identity's private key, CSR and certificate, and publishes a new OKMS version; it never replaces token Secrets. The timer starts at the apply that creates it. When upgrading from a module version without this attribute and enabling it in that same apply, the existing certificate is not renewed and keeps its original expiry, so increment `credential_generation` in that same apply to issue a fresh certificate. Enabling the attribute later, once the module is already upgraded, rotates the certificate once and restarts the schedule from that apply. Consumers must read the latest version of the OKMS secret.
 - Changing a published payload creates a new OKMS version. Secret paths are immutable after creation; use a new path if a destination must change. The provider's default OKMS policy keeps up to 10 versions and prunes older versions; configure retention in the secret's metadata policy outside this root if a different policy is required.
 - Setting `publish_to_okms = false` removes the Terraform-managed OKMS secret resources; setting `export_local_kubeconfigs = false` removes locally managed files. Removing an identity removes its RBAC bindings and associated ServiceAccount/credentials. A previously issued certificate can still authenticate until expiry but no longer has its RBAC bindings.
 - An identity configured with `role = "cluster-admin"` receives the built-in `cluster-admin` ClusterRole. With `scope = "cluster"`, this grants full cluster-wide permissions, including management of RBAC and all resources; with `scope = "namespaces"`, RoleBindings limit access to the listed namespaces. Changing a cluster-scoped identity's role replaces its ClusterRoleBinding; review permission changes in the plan before applying.
