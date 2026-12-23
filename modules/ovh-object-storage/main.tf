@@ -53,6 +53,7 @@ resource "terraform_data" "bucket_deletion_guard" {
     ovh_cloud_storage_object_bucket_lifecycle.lifecycle,
     ovh_cloud_project_user_s3_policy.extra,
     ovh_okms_secret.access,
+    ovh_okms_secret.credential,
   ]
 
   # The arguments that make the provider replace the bucket.
