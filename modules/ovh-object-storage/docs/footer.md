@@ -7,6 +7,7 @@ Resource addresses assume the caller names the module `ovh_object_storage`:
 - User: `module.ovh_object_storage.ovh_cloud_project_user.user["<key>"]`
 - S3 policy: `module.ovh_object_storage.ovh_cloud_project_user_s3_policy.policy["<key>"]`
 - OKMS secret: `module.ovh_object_storage.ovh_okms_secret.credential["<key>"]`
+- Existing-user S3 policy (`extra_users`): `module.ovh_object_storage.ovh_cloud_project_user_s3_policy.extra["<username>"]`
 
 The provider does not document import for `ovh_okms_secret` or the S3 credential; create them through this module.
 

@@ -121,7 +121,7 @@ resource "ovh_okms_secret" "credential" {
   }
 }
 
-# Service account users (<bucket>-ro/-rw) and extra user accounts (<project>-auth-<account>-<bucket>-ro/-rw).
+# Service account users (<bucket>-ro/-rw), one pair per bucket with service_accounts_create.
 resource "ovh_cloud_project_user" "access" {
   for_each = local.access_accounts
 
@@ -179,9 +179,6 @@ resource "ovh_okms_secret" "access" {
 
   version = {
     data = jsonencode({
-      username          = ovh_cloud_project_user.access[each.key].username
-      password          = ovh_cloud_project_user.access[each.key].password
-      user_id           = ovh_cloud_project_user.access[each.key].id
       description       = ovh_cloud_project_user.access[each.key].description
       access_key_id     = ovh_cloud_project_user_s3_credential.access[each.key].access_key_id
       secret_access_key = ovh_cloud_project_user_s3_credential.access[each.key].secret_access_key
@@ -189,5 +186,36 @@ resource "ovh_okms_secret" "access" {
       region            = var.buckets[each.value.bucket].region
       endpoint          = "https://s3.${lower(var.buckets[each.value.bucket].region)}.io.cloud.ovh.net"
     })
+  }
+}
+
+# Existing Public Cloud users (extra_users). The module does not create, change or delete them: it only
+# attaches one S3 policy per user, which replaces any S3 policy the user already had. The user must
+# already have the objectstore_operator role, and every bucket of a user must be declared in the same
+# module instance, or two instances would overwrite each other's policy.
+resource "ovh_cloud_project_user_s3_policy" "extra" {
+  for_each = local.extra_grants
+
+  service_name = local.service_name
+  user_id      = try(local.extra_users_by_name[each.key].user_id, null)
+  policy       = jsonencode(local.extra_policies[each.key])
+
+  depends_on = [ovh_cloud_storage_object_bucket.bucket]
+
+  lifecycle {
+    precondition {
+      condition     = local.service_name != null
+      error_message = "Could not find exactly one OVHcloud Public Cloud project. Check project_id or project_name; project_id takes precedence."
+    }
+
+    precondition {
+      condition     = contains(keys(local.extra_users_by_name), each.key)
+      error_message = "No Public Cloud user with username ${each.key} in the project. extra_users keys are the usernames shown in the OVHcloud Public Cloud users list."
+    }
+
+    precondition {
+      condition     = contains([for r in try(local.extra_users_by_name[each.key].roles, []) : r.name], "objectstore_operator")
+      error_message = "The Public Cloud user ${each.key} does not have the objectstore_operator role. Grant it before applying; this module does not manage roles of existing users."
+    }
   }
 }

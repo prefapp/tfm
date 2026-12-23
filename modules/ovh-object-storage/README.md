@@ -12,9 +12,9 @@ Buckets, users and their grants are plain maps. Adding another environment, or a
 - **Buckets**: Name (defaults to the map key), region, AES256 encryption, versioning and tags.
 - **Lifecycle rules**: Current-version expiration, noncurrent-version expiration keeping the newest N versions, and incomplete multipart cleanup.
 - **Least-privilege users**: `read`, `readwrite` or `readwritedelete` per bucket, with an optional key prefix.
-- **Service accounts** (`service_accounts_create`, per bucket, default `false`): creates `<bucket>-ro` (read-only policy) and `<bucket>-rw` (read, write, delete) users with the `objectstore_operator` role, a generated OVHcloud password and S3 keys. Each user has its own JSON secret at `<secret_path_prefix>/<bucket>/sa/ro` and `/rw`.
-- **Extra users** (`extra_users`, per bucket): list of existing OVHcloud user accounts. Each one gets `<project>-auth-<account>-<bucket>-ro` and `-rw` users, stored at `<secret_path_prefix>/<bucket>/auth/<account>/ro` and `/rw`.
-- **Credentials in OKMS**: Access key, secret key, region, endpoint and bucket names stored at `<secret_path_prefix>/<user>`, ready for External Secrets Operator. Credentials are never module outputs.
+- **Service accounts** (`service_accounts_create`, per bucket, default `false`): creates `<bucket>-ro` (read-only policy) and `<bucket>-rw` (read, write, delete) users with the `objectstore_operator` role and S3 keys. Each user has its own JSON secret in OKMS at `<secret_path_prefix>/<bucket>/sa/ro` and `/rw`, with the S3 keys, bucket, region and endpoint. The OpenStack username and password are not published.
+- **Existing users** (`extra_users`, per bucket): map of the username of an existing Public Cloud user to `ro` or `rw`. The module only attaches an S3 policy to that user; it creates no user, no S3 keys and no secret. See [Existing users](#existing-users).
+- **Credentials in OKMS**: for `users` entries, access key, secret key, region, endpoint and bucket names stored at `<secret_path_prefix>/<user>`, ready for External Secrets Operator. Credentials are never module outputs.
 
 ## Basic Usage
 
@@ -34,6 +34,30 @@ module "ovh_object_storage" {
   }
 }
 ```
+
+## Existing users
+
+`extra_users` is meant for people (or other identities) that already have a Public Cloud user and sign in with their own username and password:
+
+```hcl
+buckets = {
+  "example-data" = {
+    region      = "GRA"
+    extra_users = { "user-AbCd1234" = "rw" }   # username as listed in the Public Cloud users page
+  }
+}
+```
+
+- **Role is a prerequisite.** The user must already have the `objectstore_operator` role. The module does not manage roles of existing users: the provider only assigns roles through the user resource, which would require importing the user (not possible from a module in OpenTofu, and not suitable for CI) and replaces the whole role list. If the role is missing, the plan fails with an explicit error. Grant it in the OVHcloud control panel, or from whichever workspace owns that user.
+- **One policy per user.** OVHcloud keeps a single S3 policy per user. The module sets it with a statement pair per bucket the user appears in and replaces any policy the user had. Declare every bucket of a user in the same module instance; two instances (for example two workspaces) naming the same user would overwrite each other's policy.
+- **No credentials are stored.** The user signs in with their own credentials and can create S3 keys for themselves; those keys get the same policy.
+- **Access level.** `ro` allows list and read; `rw` allows list, read, write and delete. Both cover the whole bucket.
+- **Removing a user** from `extra_users` deletes its S3 policy; the user itself is untouched.
+
+## Security notes
+
+- Any user with `objectstore_operator` can create new buckets in the project and generate its own S3 keys, and the creator owns those buckets. The role cannot be narrowed, so audit the project's buckets against the code if that matters.
+- Service accounts still have an OpenStack password in the Terraform state. Use an encrypted state backend. It is not published to OKMS.
 
 ## Requirements
 
@@ -61,11 +85,13 @@ No modules.
 | [ovh_cloud_project_user_s3_credential.access](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
 | [ovh_cloud_project_user_s3_credential.credential](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
 | [ovh_cloud_project_user_s3_policy.access](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
+| [ovh_cloud_project_user_s3_policy.extra](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_project_user_s3_policy.policy](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_storage_object_bucket.bucket](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket) | resource |
 | [ovh_cloud_storage_object_bucket_lifecycle.lifecycle](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket_lifecycle) | resource |
 | [ovh_okms_secret.access](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/okms_secret) | resource |
 | [ovh_okms_secret.credential](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/okms_secret) | resource |
+| [ovh_cloud_project_users.existing](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_project_users) | data source |
 | [ovh_cloud_projects.projects](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_projects) | data source |
 | [ovh_okms_resource.kms](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/okms_resource) | data source |
 
@@ -73,7 +99,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_buckets"></a> [buckets](#input\_buckets) | Object Storage buckets, keyed by a stable identifier. The bucket name defaults to the key.<br/>region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).<br/>versioning: enables bucket versioning.<br/>encryption: server-side encryption algorithm, AES256 or PLAINTEXT.<br/>service\_accounts\_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore\_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret\_path\_prefix>/<bucket name>/sa/ro and /rw.<br/>extra\_users: names of existing OVHcloud user accounts; each gets <project>-auth-<account>-<bucket name>-ro and -rw users, with credentials in OKMS at <secret\_path\_prefix>/<bucket name>/auth/<account>/ro and /rw.<br/>lifecycle\_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed. | <pre>map(object({<br/>    name                    = optional(string)<br/>    region                  = string<br/>    versioning              = optional(bool, false)<br/>    encryption              = optional(string, "AES256")<br/>    tags                    = optional(map(string), {})<br/>    service_accounts_create = optional(bool, false)<br/>    extra_users             = optional(list(string), [])<br/>    lifecycle_rules = optional(list(object({<br/>      id     = string<br/>      status = optional(string, "ENABLED")<br/>      filter = optional(object({<br/>        prefix = optional(string)<br/>        tags   = optional(map(string))<br/>      }))<br/>      expiration_days                   = optional(number)<br/>      noncurrent_expiration_days        = optional(number)<br/>      noncurrent_versions_to_keep       = optional(number)<br/>      abort_incomplete_multipart_days   = optional(number)<br/>      expired_object_delete_marker_only = optional(bool)<br/>    })), [])<br/>  }))</pre> | `{}` | no |
+| <a name="input_buckets"></a> [buckets](#input\_buckets) | Object Storage buckets, keyed by a stable identifier. The bucket name defaults to the key.<br/>region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).<br/>versioning: enables bucket versioning.<br/>encryption: server-side encryption algorithm, AES256 or PLAINTEXT.<br/>service\_accounts\_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore\_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret\_path\_prefix>/<bucket name>/sa/ro and /rw.<br/>extra\_users: existing Public Cloud users that get access to this bucket, as a map of username (for example user-AbCd1234) to ro (read) or rw (read, write, delete). The module neither creates nor changes these users and stores no credentials for them: each user must already have the objectstore\_operator role and signs in with its own credentials. A user has one S3 policy, which the module sets (replacing any previous one) with a statement per bucket, so declare all the buckets of a user in the same module instance.<br/>lifecycle\_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed. | <pre>map(object({<br/>    name                    = optional(string)<br/>    region                  = string<br/>    versioning              = optional(bool, false)<br/>    encryption              = optional(string, "AES256")<br/>    tags                    = optional(map(string), {})<br/>    service_accounts_create = optional(bool, false)<br/>    extra_users             = optional(map(string), {})<br/>    lifecycle_rules = optional(list(object({<br/>      id     = string<br/>      status = optional(string, "ENABLED")<br/>      filter = optional(object({<br/>        prefix = optional(string)<br/>        tags   = optional(map(string))<br/>      }))<br/>      expiration_days                   = optional(number)<br/>      noncurrent_expiration_days        = optional(number)<br/>      noncurrent_versions_to_keep       = optional(number)<br/>      abort_incomplete_multipart_days   = optional(number)<br/>      expired_object_delete_marker_only = optional(bool)<br/>    })), [])<br/>  }))</pre> | `{}` | no |
 | <a name="input_okms_id"></a> [okms\_id](#input\_okms\_id) | ID of an existing OKMS where the S3 credentials of each user are stored. | `string` | n/a | yes |
 | <a name="input_project_id"></a> [project\_id](#input\_project\_id) | Optional Public Cloud project ID or service\_name; takes precedence over project\_name. | `string` | `null` | no |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Optional Public Cloud project name; matched against project\_name and description. | `string` | `null` | no |
@@ -85,7 +111,7 @@ No modules.
 
 | Name | Description |
 |------|-------------|
-| <a name="output_access_secret_paths"></a> [access\_secret\_paths](#output\_access\_secret\_paths) | OKMS path of the credentials of each service account (<bucket>/sa/ro\|rw) and extra user account (<bucket>/auth/<account>/ro\|rw), keyed by <bucket>/<owner>/<mode>. Credentials are never exposed as outputs. |
+| <a name="output_access_secret_paths"></a> [access\_secret\_paths](#output\_access\_secret\_paths) | OKMS path of the credentials of each service account (<bucket>/sa/ro\|rw), keyed by <bucket>/sa/<mode>. Credentials are never exposed as outputs. |
 | <a name="output_buckets"></a> [buckets](#output\_buckets) | Created buckets by key: name, region and S3 endpoint. |
 | <a name="output_secret_paths"></a> [secret\_paths](#output\_secret\_paths) | OKMS path of each user's S3 credential secret. Credentials are never exposed as outputs. |
 | <a name="output_user_ids"></a> [user\_ids](#output\_user\_ids) | Public Cloud user ID by user key. |
@@ -99,6 +125,7 @@ Resource addresses assume the caller names the module `ovh_object_storage`:
 - User: `module.ovh_object_storage.ovh_cloud_project_user.user["<key>"]`
 - S3 policy: `module.ovh_object_storage.ovh_cloud_project_user_s3_policy.policy["<key>"]`
 - OKMS secret: `module.ovh_object_storage.ovh_okms_secret.credential["<key>"]`
+- Existing-user S3 policy (`extra_users`): `module.ovh_object_storage.ovh_cloud_project_user_s3_policy.extra["<username>"]`
 
 The provider does not document import for `ovh_okms_secret` or the S3 credential; create them through this module.
 

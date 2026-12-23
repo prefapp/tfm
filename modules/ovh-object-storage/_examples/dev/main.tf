@@ -18,7 +18,7 @@ module "ovh_object_storage" {
     "example-data" = {
       region                  = "GRA"
       service_accounts_create = true
-      extra_users             = ["jane-doe"]
+      extra_users             = { "user-AbCd1234" = "ro" }
     }
   }
 

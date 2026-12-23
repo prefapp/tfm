@@ -40,24 +40,21 @@ locals {
     }
   }
 
-  project_label = coalesce(var.project_name, var.project_id, "project")
-  access_modes  = { ro = "read", rw = "readwritedelete" }
+  access_modes = { ro = "read", rw = "readwritedelete" }
 
-  # One OpenStack user per bucket, mode (-ro / -rw) and owner: the bucket's service account or an extra user account.
+  # One OpenStack user per bucket and mode (-ro / -rw) for each bucket with service_accounts_create.
   # Each user has its own OKMS secret, so ro and rw can get different OKMS permissions.
-  access_accounts = merge(flatten([
-    for bkey, b in var.buckets : [
-      for owner in concat(b.service_accounts_create ? ["sa"] : [], [for a in b.extra_users : "auth/${a}"]) : {
-        for mode in keys(local.access_modes) : "${bkey}/${owner}/${mode}" => {
-          bucket      = bkey
-          mode        = mode
-          group       = "${bkey}/${owner}"
-          secret_path = "${var.secret_path_prefix}/${local.bucket_names[bkey]}/${owner}/${mode}"
-          description = owner == "sa" ? "${local.bucket_names[bkey]}-${mode}" : "${local.project_label}-${replace(owner, "/", "-")}-${local.bucket_names[bkey]}-${mode}"
-        }
+  access_accounts = merge([
+    for bkey, b in var.buckets : {
+      for mode in keys(local.access_modes) : "${bkey}/sa/${mode}" => {
+        bucket      = bkey
+        mode        = mode
+        group       = "${bkey}/sa"
+        secret_path = "${var.secret_path_prefix}/${local.bucket_names[bkey]}/sa/${mode}"
+        description = "${local.bucket_names[bkey]}-${mode}"
       }
-    ]
-  ])...)
+    } if b.service_accounts_create
+  ]...)
 
   access_policies = {
     for key, acc in local.access_accounts : key => {
@@ -78,10 +75,48 @@ locals {
     }
   }
 
+  # Existing Public Cloud users (extra_users), with the buckets and mode each one is granted.
+  extra_grants = {
+    for username in distinct(flatten([for b in var.buckets : keys(b.extra_users)])) : username => {
+      for bkey, b in var.buckets : bkey => b.extra_users[username] if contains(keys(b.extra_users), username)
+    }
+  }
+
+  extra_users_by_name = length(local.extra_grants) == 0 ? {} : { for u in data.ovh_cloud_project_users.existing[0].users : u.username => u }
+
+  # A user has a single S3 policy, so it holds one pair of statements per bucket.
+  extra_policies = {
+    for username, grants in local.extra_grants : username => {
+      Statement = flatten([
+        for i, bkey in sort(keys(grants)) : [
+          {
+            Sid      = "Bucket${i}"
+            Effect   = "Allow"
+            Action   = local.bucket_actions
+            Resource = ["arn:aws:s3:::${local.bucket_names[bkey]}"]
+          },
+          {
+            Sid      = "Objects${i}"
+            Effect   = "Allow"
+            Action   = local.user_actions[local.access_modes[grants[bkey]]]
+            Resource = ["arn:aws:s3:::${local.bucket_names[bkey]}/*"]
+          }
+        ]
+      ])
+    }
+  }
+
   user_regions = { for ukey, user in var.users : ukey => distinct([for bkey in keys(user.buckets) : var.buckets[bkey].region]) }
 }
 
 data "ovh_cloud_projects" "projects" {}
+
+# Only read when some bucket grants access to existing users.
+data "ovh_cloud_project_users" "existing" {
+  count = length(local.extra_grants) == 0 ? 0 : 1
+
+  service_name = local.service_name
+}
 
 data "ovh_okms_resource" "kms" {
   id = var.okms_id

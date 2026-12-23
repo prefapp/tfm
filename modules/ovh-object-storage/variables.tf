@@ -37,7 +37,7 @@ variable "buckets" {
     versioning: enables bucket versioning.
     encryption: server-side encryption algorithm, AES256 or PLAINTEXT.
     service_accounts_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret_path_prefix>/<bucket name>/sa/ro and /rw.
-    extra_users: names of existing OVHcloud user accounts; each gets <project>-auth-<account>-<bucket name>-ro and -rw users, with credentials in OKMS at <secret_path_prefix>/<bucket name>/auth/<account>/ro and /rw.
+    extra_users: existing Public Cloud users that get access to this bucket, as a map of username (for example user-AbCd1234) to ro (read) or rw (read, write, delete). The module neither creates nor changes these users and stores no credentials for them: each user must already have the objectstore_operator role and signs in with its own credentials. A user has one S3 policy, which the module sets (replacing any previous one) with a statement per bucket, so declare all the buckets of a user in the same module instance.
     lifecycle_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed.
   EOT
   type = map(object({
@@ -47,7 +47,7 @@ variable "buckets" {
     encryption              = optional(string, "AES256")
     tags                    = optional(map(string), {})
     service_accounts_create = optional(bool, false)
-    extra_users             = optional(list(string), [])
+    extra_users             = optional(map(string), {})
     lifecycle_rules = optional(list(object({
       id     = string
       status = optional(string, "ENABLED")
@@ -75,13 +75,13 @@ variable "buckets" {
   }
 
   validation {
-    condition     = alltrue(flatten([for b in values(var.buckets) : [for a in b.extra_users : can(regex("^[A-Za-z0-9._-]+$", a))]]))
-    error_message = "extra_users entries must be account names made of letters, digits, '.', '_' or '-'."
+    condition     = alltrue(flatten([for b in values(var.buckets) : [for u, mode in b.extra_users : can(regex("^[A-Za-z0-9._-]+$", u))]]))
+    error_message = "extra_users keys must be Public Cloud usernames made of letters, digits, '.', '_' or '-'."
   }
 
   validation {
-    condition     = alltrue([for b in values(var.buckets) : length(b.extra_users) == length(distinct(b.extra_users))])
-    error_message = "extra_users must not contain duplicates."
+    condition     = alltrue(flatten([for b in values(var.buckets) : [for mode in values(b.extra_users) : contains(["ro", "rw"], mode)]]))
+    error_message = "extra_users values must be ro or rw."
   }
 
   validation {

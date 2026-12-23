@@ -1,5 +1,28 @@
 mock_provider "ovh" {
   alias = "mock"
+
+  mock_data "ovh_cloud_project_users" {
+    defaults = {
+      users = [
+        {
+          user_id       = "1"
+          creation_date = "2026-01-01T00:00:00Z"
+          status        = "ok"
+          username      = "user-existing"
+          description   = "A person"
+          roles         = [{ id = "r1", name = "compute_operator", description = "", permissions = [] }, { id = "r2", name = "objectstore_operator", description = "", permissions = [] }]
+        },
+        {
+          user_id       = "2"
+          creation_date = "2026-01-01T00:00:00Z"
+          status        = "ok"
+          username      = "user-norole"
+          description   = "No object storage role"
+          roles         = [{ id = "r1", name = "compute_operator", description = "", permissions = [] }]
+        },
+      ]
+    }
+  }
 }
 
 variables {
@@ -19,7 +42,7 @@ variables {
     "example-vault-data" = {
       region                  = "GRA"
       service_accounts_create = true
-      extra_users             = ["jane-doe"]
+      extra_users             = { "user-existing" = "rw" }
     }
   }
   users = {
@@ -143,7 +166,7 @@ run "reject_invalid_access" {
   expect_failures = [var.users]
 }
 
-run "plans_service_accounts_and_extra_users" {
+run "plans_service_accounts" {
   command = plan
   providers = {
     ovh = ovh.mock
@@ -152,13 +175,12 @@ run "plans_service_accounts_and_extra_users" {
   assert {
     condition = toset(keys(ovh_cloud_project_user.access)) == toset([
       "example-vault-data/sa/ro", "example-vault-data/sa/rw",
-      "example-vault-data/auth/jane-doe/ro", "example-vault-data/auth/jane-doe/rw",
     ])
-    error_message = "Expected -ro and -rw users for the service accounts and for each extra user account."
+    error_message = "Expected -ro and -rw users for the service accounts only; extra users are not created."
   }
 
   assert {
-    condition     = ovh_cloud_project_user.access["example-vault-data/auth/jane-doe/rw"].description == "test-project-auth-jane-doe-example-vault-data-rw" && ovh_cloud_project_user.access["example-vault-data/sa/ro"].description == "example-vault-data-ro"
+    condition     = ovh_cloud_project_user.access["example-vault-data/sa/ro"].description == "example-vault-data-ro"
     error_message = "Unexpected user names."
   }
 
@@ -170,7 +192,7 @@ run "plans_service_accounts_and_extra_users" {
   # OVHcloud rejects policy actions outside its supported list (for example s3:GetObjectVersion).
   assert {
     condition = alltrue([
-      for p in values(ovh_cloud_project_user_s3_policy.access) :
+      for p in concat(values(ovh_cloud_project_user_s3_policy.access), values(ovh_cloud_project_user_s3_policy.extra)) :
       !anytrue([for a in flatten(jsondecode(p.policy).Statement[*].Action) : contains(["s3:GetObjectVersion", "s3:DeleteObjectVersion"], a)])
     ])
     error_message = "Policies must not use actions that the OVHcloud API does not accept."
@@ -194,10 +216,100 @@ run "plans_service_accounts_and_extra_users" {
   assert {
     condition = toset(values(ovh_okms_secret.access)[*].path) == toset([
       "object-storage/example-vault-data/sa/ro", "object-storage/example-vault-data/sa/rw",
-      "object-storage/example-vault-data/auth/jane-doe/ro", "object-storage/example-vault-data/auth/jane-doe/rw",
     ])
     error_message = "Expected one OKMS secret per ro and rw user, so each can get its own OKMS permissions."
   }
+}
+
+run "secrets_do_not_publish_openstack_login" {
+  command = apply
+  providers = {
+    ovh = ovh.mock
+  }
+
+  # Username and password allow signing in to OpenStack and doing more than S3; they must not be published.
+  assert {
+    condition = alltrue([
+      for s in values(ovh_okms_secret.access) :
+      !anytrue([for k in ["username", "password", "user_id"] : contains(keys(jsondecode(s.version.data)), k)])
+    ])
+    error_message = "Secrets must not contain the OpenStack username, password or user id."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in values(ovh_okms_secret.access) :
+      alltrue([for k in ["access_key_id", "secret_access_key", "bucket", "region", "endpoint"] : contains(keys(jsondecode(s.version.data)), k)])
+    ])
+    error_message = "Secrets must keep the S3 access keys, bucket, region and endpoint."
+  }
+}
+
+run "extra_users_get_one_policy_and_no_secret" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = {
+      "example-remote"     = { region = "GRA", extra_users = { "user-existing" = "ro" } }
+      "example-vault-data" = { region = "GRA", extra_users = { "user-existing" = "rw" } }
+    }
+    users = {}
+  }
+
+  assert {
+    condition     = keys(ovh_cloud_project_user_s3_policy.extra) == ["user-existing"] && length(ovh_cloud_project_user.access) == 0 && length(ovh_okms_secret.access) == 0
+    error_message = "An existing user gets a single policy and no user or secret is created."
+  }
+
+  assert {
+    condition     = length(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement) == 4
+    error_message = "The policy needs a bucket and an objects statement per bucket."
+  }
+
+  assert {
+    condition     = length(distinct(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[*].Sid)) == 4
+    error_message = "Statement ids must be unique."
+  }
+
+  assert {
+    condition = (
+      !contains(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[1].Action, "s3:PutObject") &&
+      jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[1].Resource[0] == "arn:aws:s3:::example-remote/*" &&
+      contains(jsondecode(ovh_cloud_project_user_s3_policy.extra["user-existing"].policy).Statement[3].Action, "s3:DeleteObject")
+    )
+    error_message = "ro must be read-only and rw must allow writes and deletes, each on its own bucket."
+  }
+}
+
+run "reject_extra_user_that_does_not_exist" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-bucket = { region = "GRA", extra_users = { "user-missing" = "ro" } } }
+    users   = {}
+  }
+
+  expect_failures = [ovh_cloud_project_user_s3_policy.extra["user-missing"]]
+}
+
+run "reject_extra_user_without_objectstore_role" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-bucket = { region = "GRA", extra_users = { "user-norole" = "rw" } } }
+    users   = {}
+  }
+
+  expect_failures = [ovh_cloud_project_user_s3_policy.extra["user-norole"]]
 }
 
 run "no_accounts_by_default" {
@@ -224,7 +336,21 @@ run "reject_invalid_extra_user" {
   }
 
   variables {
-    buckets = { b = { region = "GRA", extra_users = ["a/b"] } }
+    buckets = { b = { region = "GRA", extra_users = { "a/b" = "ro" } } }
+    users   = {}
+  }
+
+  expect_failures = [var.buckets]
+}
+
+run "reject_invalid_extra_user_mode" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { b = { region = "GRA", extra_users = { "user-existing" = "admin" } } }
     users   = {}
   }
 
