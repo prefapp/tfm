@@ -36,6 +36,9 @@ variable "identities" {
     a secret_paths.<method> entry when publish_to_okms is enabled.
     role accepts readonly (ClusterRole view), readwrite (ClusterRole edit), or cluster-admin (ClusterRole cluster-admin).
     scope accepts cluster (all namespaces) or namespaces (an explicit list).
+    certificate_rotation_days (optional, certificate method only) rotates the certificate on the first apply
+    after that many days; it must be shorter than expiration_seconds so the previous certificate overlaps the
+    new one. Token credentials are never rotated by time; use credential_generation to rotate them.
   EOT
   type = map(object({
     role                      = string
@@ -46,6 +49,7 @@ variable "identities" {
     secret_paths              = optional(map(string), {})
     expiration_seconds        = optional(number, 7776000)
     credential_generation     = optional(number, 0)
+    certificate_rotation_days = optional(number, null)
   }))
 
   nullable = false
@@ -72,10 +76,18 @@ variable "identities" {
       alltrue([for method in keys(identity.secret_paths) : contains(identity.auth_methods, method)]) &&
       identity.credential_generation >= 0 &&
       floor(identity.credential_generation) == identity.credential_generation &&
+      (
+        identity.certificate_rotation_days == null ? true : (
+          contains(identity.auth_methods, "certificate") &&
+          identity.certificate_rotation_days >= 1 &&
+          floor(identity.certificate_rotation_days) == identity.certificate_rotation_days &&
+          identity.certificate_rotation_days * 86400 < identity.expiration_seconds
+        )
+      ) &&
       length(identity.service_account_namespace) <= 63 &&
       can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", identity.service_account_namespace))
     ])
-    error_message = "Each identity must have a valid DNS name, role readonly/readwrite/cluster-admin, valid scope and target namespace names, at least one certificate/token method, a valid ServiceAccount namespace, a non-negative integer generation, and non-empty paths for enabled methods. Certificate validity must be between 600 and 31536000 seconds (up to one year on OVH MKS)."
+    error_message = "Each identity must have a valid DNS name, role readonly/readwrite/cluster-admin, valid scope and target namespace names, at least one certificate/token method, a valid ServiceAccount namespace, a non-negative integer generation, non-empty paths for enabled methods, and an optional certificate_rotation_days that is a positive integer, requires the certificate method, and is shorter than expiration_seconds. Certificate validity must be between 600 and 31536000 seconds (up to one year on OVH MKS)."
   }
 }
 
