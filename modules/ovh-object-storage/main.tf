@@ -99,8 +99,9 @@ resource "ovh_okms_secret" "credential" {
 
   metadata = {
     max_versions = 10
-    # Updates must name the current version, so a concurrent change is rejected instead of overwritten.
-    cas_required             = true
+    # Must stay false: with true, OVHcloud rejects every update unless the caller passes the current
+    # version in `cas`, which a module cannot compute.
+    cas_required             = false
     deactivate_version_after = "0s"
     custom_metadata = merge(var.secret_custom_metadata, {
       managed_by = "ovh-object-storage"
@@ -164,8 +165,9 @@ resource "ovh_okms_secret" "access" {
 
   metadata = {
     max_versions = 10
-    # Updates must name the current version, so a concurrent change is rejected instead of overwritten.
-    cas_required             = true
+    # Must stay false: with true, OVHcloud rejects every update unless the caller passes the current
+    # version in `cas`, which a module cannot compute.
+    cas_required             = false
     deactivate_version_after = "0s"
     custom_metadata = merge(var.secret_custom_metadata, {
       managed_by = "ovh-object-storage"

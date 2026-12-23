@@ -182,8 +182,8 @@ run "plans_service_accounts_and_extra_users" {
   }
 
   assert {
-    condition     = alltrue([for s in values(ovh_okms_secret.access) : s.metadata.cas_required]) && alltrue([for s in values(ovh_okms_secret.credential) : s.metadata.cas_required])
-    error_message = "OKMS secrets must require check-and-set so concurrent changes are rejected."
+    condition     = !anytrue([for s in values(ovh_okms_secret.access) : s.metadata.cas_required]) && !anytrue([for s in values(ovh_okms_secret.credential) : s.metadata.cas_required])
+    error_message = "OKMS secrets must not require check-and-set: OVHcloud then rejects every update that does not pass cas."
   }
 
   assert {
