@@ -173,7 +173,7 @@ OVHcloud documents that its Object Storage overwrites the current version when t
 
 A `prefix` grant restricts object access only; the user can still list the whole bucket. Policies use `arn:aws:s3:::<bucket>` ARNs, as documented by OVHcloud.
 
-The module requires `ovh/ovh` 2.26 or later, the first version with bucket lifecycle rules. It cannot share a root configuration with a module that pins an earlier version, such as `ovh-mysql` (`= 2.25.0`).
+The module requires `ovh/ovh` 2.26 or later, the first version with bucket lifecycle rules.
 
 Automated tests use provider mocking. `tofu test` runs the full suite (`tests/*.tofutest.hcl`); `terraform test` only runs the input validation checks, because Terraform cannot mock the project list.
 
