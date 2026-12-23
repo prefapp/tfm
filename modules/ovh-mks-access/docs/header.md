@@ -14,7 +14,7 @@ Credentials can be published as complete kubeconfigs to OVHcloud Secret Manager 
 - **OVHcloud Secret Manager**: Publish one complete kubeconfig per identity and method to a distinct configured secret path.
 - **Optional local export**: Write kubeconfig files with `0600` permissions for testing or manual distribution.
 - **Credential lifecycle**: Request certificates for 90 days by default (maximum one year) and rotate enabled credentials explicitly with `credential_generation`.
-- **Automatic certificate rotation**: Set `certificate_rotation_days` to renew an identity's certificate on the first apply after that many days. Tokens are never rotated by time.
+- **Time-based certificate rotation**: Set `certificate_rotation_days` so an identity's certificate is renewed by the first `terraform apply` run after that many days have passed since it was issued. This is not a background process: if Terraform does not apply, nothing is renewed and the certificate expires. Tokens are never rotated by time.
 
 ## Basic Usage
 
@@ -54,7 +54,7 @@ identities = {
 }
 ```
 
-`certificate_rotation_days` must be a positive integer shorter than `expiration_seconds`, so the previous certificate stays valid while consumers pick up the new one. Rotation only happens when Terraform runs, so apply periodically (for example with a scheduled reconciliation).
+`certificate_rotation_days` must be a positive integer shorter than `expiration_seconds`, so the previous certificate stays valid while consumers pick up the new one. **Rotation only happens when `terraform apply` runs after the period has elapsed.** Nothing renews the certificate by itself: if no apply runs before `expiration_seconds`, the certificate expires and the identity loses access. Run apply regularly (for example with a scheduled reconciliation that applies, not one that only plans).
 
 ### Token identity
 

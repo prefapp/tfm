@@ -36,8 +36,9 @@ variable "identities" {
     a secret_paths.<method> entry when publish_to_okms is enabled.
     role accepts readonly (ClusterRole view), readwrite (ClusterRole edit), or cluster-admin (ClusterRole cluster-admin).
     scope accepts cluster (all namespaces) or namespaces (an explicit list).
-    certificate_rotation_days (optional, certificate method only) rotates the certificate on the first apply
-    after that many days; it must be shorter than expiration_seconds so the previous certificate overlaps the
+    certificate_rotation_days (optional, certificate method only) is NOT an automatic renewal: nothing happens on
+    its own. The certificate is only renewed when Terraform applies after that many days have passed since it
+    was issued; without an apply the certificate simply expires. It must be shorter than expiration_seconds so the previous certificate overlaps the
     new one. Token credentials are never rotated by time; use credential_generation to rotate them.
   EOT
   type = map(object({
