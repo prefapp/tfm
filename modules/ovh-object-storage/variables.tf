@@ -36,8 +36,8 @@ variable "buckets" {
     region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).
     versioning: enables bucket versioning.
     encryption: server-side encryption algorithm, AES256 or PLAINTEXT.
-    service_accounts_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret_path_prefix>/<bucket name>/sa.
-    extra_users: names of existing OVHcloud user accounts; each gets <project>-auth-<account>-<bucket name>-ro and -rw users, with credentials in OKMS at <secret_path_prefix>/<bucket name>/auth/<account>.
+    service_accounts_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret_path_prefix>/<bucket name>/sa/ro and /rw.
+    extra_users: names of existing OVHcloud user accounts; each gets <project>-auth-<account>-<bucket name>-ro and -rw users, with credentials in OKMS at <secret_path_prefix>/<bucket name>/auth/<account>/ro and /rw.
     lifecycle_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed.
   EOT
   type = map(object({

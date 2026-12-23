@@ -187,8 +187,11 @@ run "plans_service_accounts_and_extra_users" {
   }
 
   assert {
-    condition     = toset(values(ovh_okms_secret.access)[*].path) == toset(["object-storage/example-vault-data/sa", "object-storage/example-vault-data/auth/jane-doe"])
-    error_message = "Expected one OKMS secret per service account group and per extra user account."
+    condition = toset(values(ovh_okms_secret.access)[*].path) == toset([
+      "object-storage/example-vault-data/sa/ro", "object-storage/example-vault-data/sa/rw",
+      "object-storage/example-vault-data/auth/jane-doe/ro", "object-storage/example-vault-data/auth/jane-doe/rw",
+    ])
+    error_message = "Expected one OKMS secret per ro and rw user, so each can get its own OKMS permissions."
   }
 }
 

@@ -44,7 +44,7 @@ locals {
   access_modes  = { ro = "read", rw = "readwritedelete" }
 
   # One OpenStack user per bucket, mode (-ro / -rw) and owner: the bucket's service account or an extra user account.
-  # group = OKMS secret holding the ro and rw credentials of the same owner.
+  # Each user has its own OKMS secret, so ro and rw can get different OKMS permissions.
   access_accounts = merge(flatten([
     for bkey, b in var.buckets : [
       for owner in concat(b.service_accounts_create ? ["sa"] : [], [for a in b.extra_users : "auth/${a}"]) : {
@@ -52,19 +52,12 @@ locals {
           bucket      = bkey
           mode        = mode
           group       = "${bkey}/${owner}"
-          secret_path = "${var.secret_path_prefix}/${local.bucket_names[bkey]}/${owner}"
+          secret_path = "${var.secret_path_prefix}/${local.bucket_names[bkey]}/${owner}/${mode}"
           description = owner == "sa" ? "${local.bucket_names[bkey]}-${mode}" : "${local.project_label}-${replace(owner, "/", "-")}-${local.bucket_names[bkey]}-${mode}"
         }
       }
     ]
   ])...)
-
-  access_groups = {
-    for acc in values(local.access_accounts) : acc.group => {
-      bucket      = acc.bucket
-      secret_path = acc.secret_path
-    }...
-  }
 
   access_policies = {
     for key, acc in local.access_accounts : key => {

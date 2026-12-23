@@ -12,8 +12,8 @@ Buckets, users and their grants are plain maps. Adding another environment, or a
 - **Buckets**: Name (defaults to the map key), region, AES256 encryption, versioning and tags.
 - **Lifecycle rules**: Current-version expiration, noncurrent-version expiration keeping the newest N versions, and incomplete multipart cleanup.
 - **Least-privilege users**: `read`, `readwrite` or `readwritedelete` per bucket, with an optional key prefix.
-- **Service accounts** (`service_accounts_create`, per bucket, default `false`): creates `<bucket>-ro` (read-only policy) and `<bucket>-rw` (read, write, delete) users with the `objectstore_operator` role, a generated OVHcloud password and S3 keys. Credentials of both are stored as one JSON secret at `<secret_path_prefix>/<bucket>/sa`.
-- **Extra users** (`extra_users`, per bucket): list of existing OVHcloud user accounts. Each one gets `<project>-auth-<account>-<bucket>-ro` and `-rw` users, stored at `<secret_path_prefix>/<bucket>/auth/<account>`.
+- **Service accounts** (`service_accounts_create`, per bucket, default `false`): creates `<bucket>-ro` (read-only policy) and `<bucket>-rw` (read, write, delete) users with the `objectstore_operator` role, a generated OVHcloud password and S3 keys. Each user has its own JSON secret at `<secret_path_prefix>/<bucket>/sa/ro` and `/rw`.
+- **Extra users** (`extra_users`, per bucket): list of existing OVHcloud user accounts. Each one gets `<project>-auth-<account>-<bucket>-ro` and `-rw` users, stored at `<secret_path_prefix>/<bucket>/auth/<account>/ro` and `/rw`.
 - **Credentials in OKMS**: Access key, secret key, region, endpoint and bucket names stored at `<secret_path_prefix>/<user>`, ready for External Secrets Operator. Credentials are never module outputs.
 
 ## Basic Usage
@@ -38,14 +38,14 @@ module "ovh_object_storage" {
 ## Requirements
 
 | Name | Version |
-| ---- | ------- |
+|------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
 | <a name="requirement_ovh"></a> [ovh](#requirement\_ovh) | ~> 2.25 |
 
 ## Providers
 
 | Name | Version |
-| ---- | ------- |
+|------|---------|
 | <a name="provider_ovh"></a> [ovh](#provider\_ovh) | ~> 2.25 |
 
 ## Modules
@@ -55,7 +55,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-| ---- | ---- |
+|------|------|
 | [ovh_cloud_project_user.access](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
 | [ovh_cloud_project_user.user](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
 | [ovh_cloud_project_user_s3_credential.access](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
@@ -72,8 +72,8 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-| ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_buckets"></a> [buckets](#input\_buckets) | Object Storage buckets, keyed by a stable identifier. The bucket name defaults to the key.<br/>region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).<br/>versioning: enables bucket versioning.<br/>encryption: server-side encryption algorithm, AES256 or PLAINTEXT.<br/>service\_accounts\_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore\_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret\_path\_prefix>/<bucket name>/sa.<br/>extra\_users: names of existing OVHcloud user accounts; each gets <project>-auth-<account>-<bucket name>-ro and -rw users, with credentials in OKMS at <secret\_path\_prefix>/<bucket name>/auth/<account>.<br/>lifecycle\_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed. | <pre>map(object({<br/>    name                    = optional(string)<br/>    region                  = string<br/>    versioning              = optional(bool, false)<br/>    encryption              = optional(string, "AES256")<br/>    tags                    = optional(map(string), {})<br/>    service_accounts_create = optional(bool, false)<br/>    extra_users             = optional(list(string), [])<br/>    lifecycle_rules = optional(list(object({<br/>      id     = string<br/>      status = optional(string, "ENABLED")<br/>      filter = optional(object({<br/>        prefix = optional(string)<br/>        tags   = optional(map(string))<br/>      }))<br/>      expiration_days                   = optional(number)<br/>      noncurrent_expiration_days        = optional(number)<br/>      noncurrent_versions_to_keep       = optional(number)<br/>      abort_incomplete_multipart_days   = optional(number)<br/>      expired_object_delete_marker_only = optional(bool)<br/>    })), [])<br/>  }))</pre> | `{}` | no |
+|------|-------------|------|---------|:--------:|
+| <a name="input_buckets"></a> [buckets](#input\_buckets) | Object Storage buckets, keyed by a stable identifier. The bucket name defaults to the key.<br/>region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).<br/>versioning: enables bucket versioning.<br/>encryption: server-side encryption algorithm, AES256 or PLAINTEXT.<br/>service\_accounts\_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore\_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret\_path\_prefix>/<bucket name>/sa/ro and /rw.<br/>extra\_users: names of existing OVHcloud user accounts; each gets <project>-auth-<account>-<bucket name>-ro and -rw users, with credentials in OKMS at <secret\_path\_prefix>/<bucket name>/auth/<account>/ro and /rw.<br/>lifecycle\_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed. | <pre>map(object({<br/>    name                    = optional(string)<br/>    region                  = string<br/>    versioning              = optional(bool, false)<br/>    encryption              = optional(string, "AES256")<br/>    tags                    = optional(map(string), {})<br/>    service_accounts_create = optional(bool, false)<br/>    extra_users             = optional(list(string), [])<br/>    lifecycle_rules = optional(list(object({<br/>      id     = string<br/>      status = optional(string, "ENABLED")<br/>      filter = optional(object({<br/>        prefix = optional(string)<br/>        tags   = optional(map(string))<br/>      }))<br/>      expiration_days                   = optional(number)<br/>      noncurrent_expiration_days        = optional(number)<br/>      noncurrent_versions_to_keep       = optional(number)<br/>      abort_incomplete_multipart_days   = optional(number)<br/>      expired_object_delete_marker_only = optional(bool)<br/>    })), [])<br/>  }))</pre> | `{}` | no |
 | <a name="input_okms_id"></a> [okms\_id](#input\_okms\_id) | ID of an existing OKMS where the S3 credentials of each user are stored. | `string` | n/a | yes |
 | <a name="input_project_id"></a> [project\_id](#input\_project\_id) | Optional Public Cloud project ID or service\_name; takes precedence over project\_name. | `string` | `null` | no |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Optional Public Cloud project name; matched against project\_name and description. | `string` | `null` | no |
@@ -84,8 +84,8 @@ No modules.
 ## Outputs
 
 | Name | Description |
-| ---- | ----------- |
-| <a name="output_access_secret_paths"></a> [access\_secret\_paths](#output\_access\_secret\_paths) | OKMS path of the ro/rw credentials of each service account (<bucket>/sa) and extra user account (<bucket>/auth/<account>). Credentials are never exposed as outputs. |
+|------|-------------|
+| <a name="output_access_secret_paths"></a> [access\_secret\_paths](#output\_access\_secret\_paths) | OKMS path of the credentials of each service account (<bucket>/sa/ro\|rw) and extra user account (<bucket>/auth/<account>/ro\|rw), keyed by <bucket>/<owner>/<mode>. Credentials are never exposed as outputs. |
 | <a name="output_buckets"></a> [buckets](#output\_buckets) | Created buckets by key: name, region and S3 endpoint. |
 | <a name="output_secret_paths"></a> [secret\_paths](#output\_secret\_paths) | OKMS path of each user's S3 credential secret. Credentials are never exposed as outputs. |
 | <a name="output_user_ids"></a> [user\_ids](#output\_user\_ids) | Public Cloud user ID by user key. |
