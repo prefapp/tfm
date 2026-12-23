@@ -472,3 +472,72 @@ run "accept_prefix_with_trailing_slash" {
     error_message = "A trailing slash must not be doubled."
   }
 }
+
+run "reject_unknown_project_name" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    project_id   = null
+    project_name = "unknown-project"
+  }
+
+  expect_failures = [ovh_cloud_storage_object_bucket.bucket, ovh_cloud_project_user.user, ovh_cloud_project_user.access]
+}
+
+run "reject_user_key_that_could_collide_with_service_account_path" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = { example-logs = { region = "GRA", service_accounts_create = true } }
+    users   = { "example-logs/sa/ro" = { buckets = { example-logs = { access = "read" } } } }
+  }
+
+  expect_failures = [var.users]
+}
+
+run "reject_duplicate_bucket_names" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = {
+      first  = { name = "example-shared", region = "GRA" }
+      second = { name = "example-shared", region = "GRA" }
+    }
+    users = {}
+  }
+
+  expect_failures = [var.buckets]
+}
+
+run "reject_zero_lifecycle_values" {
+  command = plan
+  providers = {
+    ovh = ovh.mock
+  }
+
+  variables {
+    buckets = {
+      example-data = {
+        region     = "GRA"
+        versioning = true
+        lifecycle_rules = [{
+          id                          = "bad"
+          noncurrent_expiration_days  = 1
+          noncurrent_versions_to_keep = 0
+        }]
+      }
+    }
+    users = {}
+  }
+
+  expect_failures = [var.buckets]
+}

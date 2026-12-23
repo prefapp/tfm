@@ -5,8 +5,11 @@ locals {
       lower(project.project_name) == lower(var.project_name) || lower(project.description) == lower(var.project_name)
     )
   ]
-  # project_id is used as the service_name directly; otherwise the project is looked up by name.
+  # project_id is used as the service_name directly (OVHcloud uses the project ID as the service name in every
+  # Public Cloud path); otherwise the project is looked up by name.
   service_name = var.project_id != null ? var.project_id : try(one(local.selected_projects).service_name, null)
+  # Never null in resource arguments, so an unknown project fails on the precondition message and not on a missing argument.
+  resource_service_name = coalesce(local.service_name, "unknown-project")
 
   bucket_names = { for key, b in var.buckets : key => coalesce(b.name, key) }
 
@@ -116,7 +119,7 @@ data "ovh_cloud_projects" "projects" {}
 data "ovh_cloud_project_users" "existing" {
   count = length(local.extra_grants) == 0 ? 0 : 1
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
 }
 
 data "ovh_okms_resource" "kms" {

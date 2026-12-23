@@ -1,7 +1,7 @@
 resource "ovh_cloud_project_user" "user" {
   for_each = var.users
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   description  = coalesce(each.value.description, "S3 user ${each.key}")
   role_names   = ["objectstore_operator"]
 
@@ -21,7 +21,7 @@ resource "ovh_cloud_project_user" "user" {
 resource "ovh_cloud_storage_object_bucket" "bucket" {
   for_each = var.buckets
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   name         = local.bucket_names[each.key]
   region       = each.value.region
   tags         = each.value.tags
@@ -45,7 +45,7 @@ resource "ovh_cloud_storage_object_bucket" "bucket" {
 resource "ovh_cloud_storage_object_bucket_lifecycle" "lifecycle" {
   for_each = local.buckets_with_lifecycle
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   bucket_id    = ovh_cloud_storage_object_bucket.bucket[each.key].id
 
   rules = [
@@ -74,14 +74,14 @@ resource "ovh_cloud_storage_object_bucket_lifecycle" "lifecycle" {
 resource "ovh_cloud_project_user_s3_credential" "credential" {
   for_each = var.users
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   user_id      = ovh_cloud_project_user.user[each.key].id
 }
 
 resource "ovh_cloud_project_user_s3_policy" "policy" {
   for_each = var.users
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   user_id      = ovh_cloud_project_user.user[each.key].id
   policy       = jsonencode(local.user_policies[each.key])
 
@@ -125,7 +125,7 @@ resource "ovh_okms_secret" "credential" {
 resource "ovh_cloud_project_user" "access" {
   for_each = local.access_accounts
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   # Only a label: OVHcloud generates the username (user-xxxx), see the access_users output.
   description = each.value.description
   role_names  = ["objectstore_operator"]
@@ -141,14 +141,14 @@ resource "ovh_cloud_project_user" "access" {
 resource "ovh_cloud_project_user_s3_credential" "access" {
   for_each = local.access_accounts
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   user_id      = ovh_cloud_project_user.access[each.key].id
 }
 
 resource "ovh_cloud_project_user_s3_policy" "access" {
   for_each = local.access_accounts
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   user_id      = ovh_cloud_project_user.access[each.key].id
   policy       = jsonencode(local.access_policies[each.key])
 
@@ -197,7 +197,7 @@ resource "ovh_okms_secret" "access" {
 resource "ovh_cloud_project_user_s3_policy" "extra" {
   for_each = local.extra_grants
 
-  service_name = local.service_name
+  service_name = local.resource_service_name
   user_id      = try(local.extra_users_by_name[each.key].user_id, null)
   policy       = jsonencode(local.extra_policies[each.key])
 

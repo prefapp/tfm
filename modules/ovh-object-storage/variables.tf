@@ -1,5 +1,5 @@
 variable "project_id" {
-  description = "Optional Public Cloud project ID or service_name; takes precedence over project_name."
+  description = "Optional Public Cloud project ID or service_name, used as the service_name of every Public Cloud resource (OVHcloud uses the project ID as the service name); takes precedence over project_name."
   type        = string
   default     = null
 
@@ -85,6 +85,22 @@ variable "buckets" {
   }
 
   validation {
+    condition     = length(distinct([for key, b in var.buckets : coalesce(b.name, key)])) == length(var.buckets)
+    error_message = "Bucket names must be unique: two entries resolve to the same name, which would also share OKMS secret paths."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for b in values(var.buckets) : [
+        for r in b.lifecycle_rules : [
+          for v in [r.expiration_days, r.noncurrent_expiration_days, r.noncurrent_versions_to_keep, r.abort_incomplete_multipart_days] : v == null ? true : v >= 1
+        ]
+      ]
+    ]))
+    error_message = "Lifecycle day and count values (expiration_days, noncurrent_expiration_days, noncurrent_versions_to_keep, abort_incomplete_multipart_days) must be at least 1."
+  }
+
+  validation {
     condition     = alltrue(flatten([for b in values(var.buckets) : [for r in b.lifecycle_rules : contains(["ENABLED", "DISABLED"], r.status)]]))
     error_message = "Lifecycle rule status must be ENABLED or DISABLED."
   }
@@ -133,6 +149,13 @@ variable "users" {
     }))
   }))
   default = {}
+
+  # Consumer secrets live at <secret_path_prefix>/<user key> and service-account secrets at
+  # <secret_path_prefix>/<bucket>/sa/<ro|rw>. A user key without '/' can never equal a service-account path.
+  validation {
+    condition     = alltrue([for k in keys(var.users) : can(regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", k))])
+    error_message = "users keys must start with a letter or digit and contain only letters, digits, '.', '_' or '-' (no '/'), because they become OKMS secret paths."
+  }
 
   validation {
     condition     = alltrue(flatten([for u in values(var.users) : [for b in values(u.buckets) : contains(["read", "readwrite", "readwritedelete"], b.access)]]))
