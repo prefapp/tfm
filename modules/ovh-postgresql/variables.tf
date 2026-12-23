@@ -277,6 +277,27 @@ variable "admin_password_reset" {
   nullable    = false
 }
 
+variable "prometheus" {
+  description = "Optional OVHcloud Prometheus endpoint. When enabled, the scrape credentials are published as JSON (url, urls, username, password) to OKMS at secret_path, defaulting to postgresql/<name>/monitoring/prometheus. Change password_reset to rotate the password."
+  type = object({
+    enabled        = optional(bool, false)
+    password_reset = optional(string, "initial")
+    secret_path    = optional(string)
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = length(trimspace(var.prometheus.password_reset)) > 0
+    error_message = "prometheus.password_reset must not be empty."
+  }
+
+  validation {
+    condition     = var.prometheus.secret_path == null ? true : length(trimspace(var.prometheus.secret_path)) > 0
+    error_message = "prometheus.secret_path must not be empty when set."
+  }
+}
+
 variable "secret_custom_metadata" {
   description = "Custom metadata added to generated OKMS secrets."
   type        = map(string)
