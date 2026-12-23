@@ -11,7 +11,7 @@ Resource addresses assume the caller names the module `ovh_object_storage`:
 
 The provider does not document import for `ovh_okms_secret` or the S3 credential; create them through this module.
 
-Changing a bucket's `name` or `region` recreates it. Destroying a bucket can delete its objects; there is no deletion guard, so review plans carefully. Versioning can be suspended but not removed from a bucket that had it enabled.
+Changing a bucket's `name` or `region` recreates it. Destroying a bucket can delete its objects, so `deletion_protection` (default `true`) blocks both operations. The block happens during apply, not in the plan. To delete a bucket, apply once with `deletion_protection = false` and remove the bucket in a second apply. The guard does not run if the whole `module` block is removed, because Terraform no longer has its configuration. Versioning can be suspended but not removed from a bucket that had it enabled.
 
 The S3 secret keys are stored in Terraform state and in OKMS secret versions: encrypt the state and restrict access to it.
 
@@ -19,7 +19,9 @@ OVHcloud documents that its Object Storage overwrites the current version when t
 
 A `prefix` grant restricts object access only; the user can still list the whole bucket. Policies use `arn:aws:s3:::<bucket>` ARNs, as documented by OVHcloud.
 
-Automated tests use provider mocking and require Terraform 1.9 or later.
+The module requires `ovh/ovh` 2.26 or later, the first version with bucket lifecycle rules. It cannot share a root configuration with a module that pins an earlier version, such as `ovh-mysql` (`= 2.25.0`).
+
+Automated tests use provider mocking. `tofu test` runs the full suite (`tests/*.tofutest.hcl`); `terraform test` only runs the input validation checks, because Terraform cannot mock the project list.
 
 ## Examples
 

@@ -138,9 +138,16 @@ variable "buckets" {
   }
 }
 
+variable "deletion_protection" {
+  description = "Block the deletion or replacement of every bucket. To delete a bucket, first apply with false and then remove it in a second apply. It does not protect against removing the whole module block."
+  type        = bool
+  default     = true
+}
+
 variable "users" {
   description = <<-EOT
     S3 users, keyed by a stable identifier. Each user gets one S3 credential, stored in OKMS, and a policy limited to the listed buckets.
+    description: optional free text, stored in the custom metadata of the user's OKMS secret; changing it does not rotate the credentials. In OVHcloud the user is always described as "S3 user <key>".
     buckets: map of bucket key (from var.buckets) to access level and optional key prefix.
     access: read (list/get), readwrite (adds put and multipart) or readwritedelete (adds delete).
     prefix: restricts object access to keys under this prefix; bucket-level listing is not restricted. Omit it (null) for the whole bucket; an empty or '/'-only prefix, a leading '/' or the characters '*' and '?' are rejected because they would leave the user without access or widen it.

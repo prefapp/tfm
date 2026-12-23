@@ -12,6 +12,7 @@ Buckets, users and their grants are plain maps. Adding another environment, or a
 ## Key Features
 
 - **Buckets**: Name (defaults to the map key), region, AES256 encryption, versioning (`ENABLED`, `SUSPENDED` or `DISABLED`) and tags. A bucket that was ever versioned can only be suspended, not disabled.
+- **Deletion protection** (`deletion_protection`, default `true`): blocks deleting or replacing buckets until it is disabled in a previous apply.
 - **Lifecycle rules**: Current-version expiration, noncurrent-version expiration keeping the newest N versions, and incomplete multipart cleanup.
 - **Least-privilege users**: `read`, `readwrite` or `readwritedelete` per bucket, with an optional key prefix.
 - **Service accounts** (`service_accounts_create`, per bucket, default `false`): creates two users per bucket, described as `<bucket>-ro` (read-only policy) and `<bucket>-rw` (read, write, delete), with the `objectstore_operator` role and S3 keys. OVHcloud generates the actual usernames (`user-xxxx`); the `access_users` output lists them. Each user has its own JSON secret in OKMS at `<secret_path_prefix>/<bucket>/sa/ro` and `/rw`, with the S3 keys, bucket, region and endpoint. The OpenStack username and password are not published.
@@ -95,13 +96,14 @@ buckets = {
 | Name | Version |
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
-| <a name="requirement_ovh"></a> [ovh](#requirement\_ovh) | ~> 2.25 |
+| <a name="requirement_ovh"></a> [ovh](#requirement\_ovh) | ~> 2.26 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
-| <a name="provider_ovh"></a> [ovh](#provider\_ovh) | ~> 2.25 |
+| <a name="provider_ovh"></a> [ovh](#provider\_ovh) | ~> 2.26 |
+| <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
 
 ## Modules
 
@@ -122,6 +124,7 @@ No modules.
 | [ovh_cloud_storage_object_bucket_lifecycle.lifecycle](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket_lifecycle) | resource |
 | [ovh_okms_secret.access](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/okms_secret) | resource |
 | [ovh_okms_secret.credential](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/okms_secret) | resource |
+| [terraform_data.bucket_deletion_guard](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [ovh_cloud_project_users.existing](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_project_users) | data source |
 | [ovh_cloud_projects.projects](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/cloud_projects) | data source |
 | [ovh_okms_resource.kms](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/okms_resource) | data source |
@@ -131,12 +134,13 @@ No modules.
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_buckets"></a> [buckets](#input\_buckets) | Object Storage buckets, keyed by a stable identifier. The bucket name defaults to the key.<br/>region: OVHcloud Object Storage region (upper-case, e.g. GRA, or EU-WEST-PAR for the 3-AZ offer).<br/>versioning: bucket versioning status, ENABLED, SUSPENDED or DISABLED (default). S3 does not allow removing versioning once it was enabled: to stop versioning an already versioned bucket set SUSPENDED, never DISABLED.<br/>encryption: server-side encryption algorithm, AES256 or PLAINTEXT.<br/>service\_accounts\_create: when true, creates <bucket name>-ro and <bucket name>-rw OpenStack users (objectstore\_operator) with read-only and read-write bucket policies; credentials go to OKMS at <secret\_path\_prefix>/<bucket name>/sa/ro and /rw.<br/>extra\_users: existing Public Cloud users that get access to this bucket, as a map of username (for example user-AbCd1234) to ro (read) or rw (read, write, delete). The module neither creates nor changes these users and stores no credentials for them: each user must already have the objectstore\_operator role and signs in with its own credentials. A user has one S3 policy, which the module sets (replacing any previous one) with a statement per bucket, so declare all the buckets of a user in the same module instance.<br/>lifecycle\_rules: expiration, noncurrent-version expiration and incomplete multipart cleanup. Transitions between storage classes are not exposed. | <pre>map(object({<br/>    name                    = optional(string)<br/>    region                  = string<br/>    versioning              = optional(string, "DISABLED")<br/>    encryption              = optional(string, "AES256")<br/>    tags                    = optional(map(string), {})<br/>    service_accounts_create = optional(bool, false)<br/>    extra_users             = optional(map(string), {})<br/>    lifecycle_rules = optional(list(object({<br/>      id     = string<br/>      status = optional(string, "ENABLED")<br/>      filter = optional(object({<br/>        prefix = optional(string)<br/>        tags   = optional(map(string))<br/>      }))<br/>      expiration_days                   = optional(number)<br/>      noncurrent_expiration_days        = optional(number)<br/>      noncurrent_versions_to_keep       = optional(number)<br/>      abort_incomplete_multipart_days   = optional(number)<br/>      expired_object_delete_marker_only = optional(bool)<br/>    })), [])<br/>  }))</pre> | `{}` | no |
+| <a name="input_deletion_protection"></a> [deletion\_protection](#input\_deletion\_protection) | Block the deletion or replacement of every bucket. To delete a bucket, first apply with false and then remove it in a second apply. It does not protect against removing the whole module block. | `bool` | `true` | no |
 | <a name="input_okms_id"></a> [okms\_id](#input\_okms\_id) | ID of an existing OKMS where the S3 credentials of each user are stored. | `string` | n/a | yes |
 | <a name="input_project_id"></a> [project\_id](#input\_project\_id) | Optional Public Cloud project ID or service\_name, resolved against the project list to its service\_name; takes precedence over project\_name. | `string` | `null` | no |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Optional Public Cloud project name; matched against project\_name and description. | `string` | `null` | no |
 | <a name="input_secret_custom_metadata"></a> [secret\_custom\_metadata](#input\_secret\_custom\_metadata) | Extra custom metadata added to every OKMS secret. | `map(string)` | `{}` | no |
 | <a name="input_secret_path_prefix"></a> [secret\_path\_prefix](#input\_secret\_path\_prefix) | OKMS path prefix; each user's credentials are stored at <prefix>/<user key>. | `string` | `"object-storage"` | no |
-| <a name="input_users"></a> [users](#input\_users) | S3 users, keyed by a stable identifier. Each user gets one S3 credential, stored in OKMS, and a policy limited to the listed buckets.<br/>buckets: map of bucket key (from var.buckets) to access level and optional key prefix.<br/>access: read (list/get), readwrite (adds put and multipart) or readwritedelete (adds delete).<br/>prefix: restricts object access to keys under this prefix; bucket-level listing is not restricted. Omit it (null) for the whole bucket; an empty or '/'-only prefix, a leading '/' or the characters '*' and '?' are rejected because they would leave the user without access or widen it.<br/>All buckets of one user must share the same region. | <pre>map(object({<br/>    description = optional(string)<br/>    buckets = map(object({<br/>      access = string<br/>      prefix = optional(string)<br/>    }))<br/>  }))</pre> | `{}` | no |
+| <a name="input_users"></a> [users](#input\_users) | S3 users, keyed by a stable identifier. Each user gets one S3 credential, stored in OKMS, and a policy limited to the listed buckets.<br/>description: optional free text, stored in the custom metadata of the user's OKMS secret; changing it does not rotate the credentials. In OVHcloud the user is always described as "S3 user <key>".<br/>buckets: map of bucket key (from var.buckets) to access level and optional key prefix.<br/>access: read (list/get), readwrite (adds put and multipart) or readwritedelete (adds delete).<br/>prefix: restricts object access to keys under this prefix; bucket-level listing is not restricted. Omit it (null) for the whole bucket; an empty or '/'-only prefix, a leading '/' or the characters '*' and '?' are rejected because they would leave the user without access or widen it.<br/>All buckets of one user must share the same region. | <pre>map(object({<br/>    description = optional(string)<br/>    buckets = map(object({<br/>      access = string<br/>      prefix = optional(string)<br/>    }))<br/>  }))</pre> | `{}` | no |
 
 ## Outputs
 
@@ -161,7 +165,7 @@ Resource addresses assume the caller names the module `ovh_object_storage`:
 
 The provider does not document import for `ovh_okms_secret` or the S3 credential; create them through this module.
 
-Changing a bucket's `name` or `region` recreates it. Destroying a bucket can delete its objects; there is no deletion guard, so review plans carefully. Versioning can be suspended but not removed from a bucket that had it enabled.
+Changing a bucket's `name` or `region` recreates it. Destroying a bucket can delete its objects, so `deletion_protection` (default `true`) blocks both operations. The block happens during apply, not in the plan. To delete a bucket, apply once with `deletion_protection = false` and remove the bucket in a second apply. The guard does not run if the whole `module` block is removed, because Terraform no longer has its configuration. Versioning can be suspended but not removed from a bucket that had it enabled.
 
 The S3 secret keys are stored in Terraform state and in OKMS secret versions: encrypt the state and restrict access to it.
 
@@ -169,7 +173,9 @@ OVHcloud documents that its Object Storage overwrites the current version when t
 
 A `prefix` grant restricts object access only; the user can still list the whole bucket. Policies use `arn:aws:s3:::<bucket>` ARNs, as documented by OVHcloud.
 
-Automated tests use provider mocking and require Terraform 1.9 or later.
+The module requires `ovh/ovh` 2.26 or later, the first version with bucket lifecycle rules. It cannot share a root configuration with a module that pins an earlier version, such as `ovh-mysql` (`= 2.25.0`).
+
+Automated tests use provider mocking. `tofu test` runs the full suite (`tests/*.tofutest.hcl`); `terraform test` only runs the input validation checks, because Terraform cannot mock the project list.
 
 ## Examples
 
