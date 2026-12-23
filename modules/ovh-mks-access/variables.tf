@@ -77,18 +77,24 @@ variable "identities" {
       alltrue([for method in keys(identity.secret_paths) : contains(identity.auth_methods, method)]) &&
       identity.credential_generation >= 0 &&
       floor(identity.credential_generation) == identity.credential_generation &&
-      (
-        identity.certificate_rotation_days == null ? true : (
-          contains(identity.auth_methods, "certificate") &&
-          identity.certificate_rotation_days >= 1 &&
-          floor(identity.certificate_rotation_days) == identity.certificate_rotation_days &&
-          identity.certificate_rotation_days * 86400 < identity.expiration_seconds
-        )
-      ) &&
       length(identity.service_account_namespace) <= 63 &&
       can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", identity.service_account_namespace))
     ])
-    error_message = "Each identity must have a valid DNS name, role readonly/readwrite/cluster-admin, valid scope and target namespace names, at least one certificate/token method, a valid ServiceAccount namespace, a non-negative integer generation, non-empty paths for enabled methods, and an optional certificate_rotation_days that is a positive integer, requires the certificate method, and is shorter than expiration_seconds. Certificate validity must be between 600 and 31536000 seconds (up to one year on OVH MKS)."
+    error_message = "Each identity must have a valid DNS name, role readonly/readwrite/cluster-admin, valid scope and target namespace names, at least one certificate/token method, a valid ServiceAccount namespace, a non-negative integer generation, and non-empty paths for enabled methods. Certificate validity must be between 600 and 31536000 seconds (up to one year on OVH MKS)."
+  }
+
+  validation {
+    condition = alltrue([
+      for name, identity in var.identities :
+      identity.certificate_rotation_days == null ? true : (
+        contains(identity.auth_methods, "certificate") &&
+        identity.certificate_rotation_days >= 1 &&
+        floor(identity.certificate_rotation_days) == identity.certificate_rotation_days &&
+        identity.certificate_rotation_days * 86400 < identity.expiration_seconds &&
+        identity.certificate_rotation_days * 86400 < 31536000
+      )
+    ])
+    error_message = "certificate_rotation_days must be a positive integer, requires the certificate method, and must be shorter than the certificate validity (expiration_seconds, at most 31536000 seconds = 365 days) so the previous certificate is still valid when the new one is issued."
   }
 }
 
