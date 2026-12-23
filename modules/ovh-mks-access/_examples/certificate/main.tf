@@ -17,6 +17,10 @@ module "kubernetes_access" {
       role         = "readonly"
       scope        = "cluster"
       auth_methods = ["certificate"]
+
+      expiration_seconds        = 7776000 # 90 days
+      certificate_rotation_days = 60
+
       secret_paths = {
         certificate = "mks/production/developers-readonly/certificate"
       }
