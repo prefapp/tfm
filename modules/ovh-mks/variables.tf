@@ -50,6 +50,24 @@ variable "subnet_cidr" {
   type        = string
 }
 
+variable "disable_public_networking" {
+  description = "Disable public exposure of nodes and workloads. Only supported for Standard clusters and must be set at cluster creation."
+  type        = bool
+  default     = false
+}
+
+variable "use_user_gateway" {
+  description = "Route node traffic through the gateway announced by the nodes subnet. Requires disable_public_networking = true and a Standard cluster."
+  type        = bool
+  default     = false
+}
+
+variable "attach_floating_ips" {
+  description = "Attach OVHcloud Floating IPs to nodes in each node pool. When null, the setting is left unmanaged; true enables it and false explicitly disables it. Unsupported when disable_public_networking = true. Changing it recreates the nodes of every pool."
+  type        = bool
+  default     = null
+}
+
 variable "node_flavor" {
   description = "Default worker node flavor for node pools that do not set their own node_flavor. Changing the effective flavor of a pool recreates that pool."
   type        = string
