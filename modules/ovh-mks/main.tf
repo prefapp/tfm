@@ -5,7 +5,7 @@ resource "ovh_cloud_project_kube" "production" {
   plan                      = var.cluster_plan
   version                   = var.cluster_version
   update_policy             = var.update_policy
-  disable_public_networking = var.disable_public_networking ? true : null
+  disable_public_networking = var.disable_public_networking ? true : (lower(var.cluster_plan) == "standard" ? false : null)
   private_network_id        = try(one(local.network_openstack_ids), "")
   nodes_subnet_id           = try(one(local.selected_subnets).id, "")
 
