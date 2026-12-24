@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/prefapp/tfm/compare/ovh-mks-v0.5.0...ovh-mks-v0.6.0) (2026-12-24)
+
+
+### Features
+
+* **ovh-mks:** add private-only networking and floating IP options ([#1555](https://github.com/prefapp/tfm/issues/1555)) ([6907470](https://github.com/prefapp/tfm/commit/6907470195a36aa077a3dcd9c318c830aee54ac0))
+
 ## [0.5.0](https://github.com/prefapp/tfm/compare/ovh-mks-v0.4.0...ovh-mks-v0.5.0) (2026-12-04)
 
 
